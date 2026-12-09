@@ -33,16 +33,26 @@ static bool poll_fail;          // __atomic builtins only
 static int server_polls;        // same
 static pthread_t test_thread;
 
+// The C library's poll(), looked up once: the test thread and the server
+// thread both call the wrapper, so the lookup must not race.
+static int (*real_poll)(struct pollfd *, nfds_t, int);
+static pthread_once_t real_poll_once = PTHREAD_ONCE_INIT;
+
+static void find_real_poll(void)
+{
+	real_poll = (int (*)(struct pollfd *, nfds_t, int))dlsym(RTLD_NEXT, "poll");
+	if (!real_poll) abort();
+}
+
 int poll(struct pollfd *fds, nfds_t n, int ms)
 {
-	static int (*real)(struct pollfd *, nfds_t, int);
-	if (!real) real = (int (*)(struct pollfd *, nfds_t, int))dlsym(RTLD_NEXT, "poll");
+	pthread_once(&real_poll_once, find_real_poll);
 	if (__atomic_load_n(&poll_fail, __ATOMIC_SEQ_CST) && !pthread_equal(pthread_self(), test_thread)) {
 		__atomic_add_fetch(&server_polls, 1, __ATOMIC_SEQ_CST);
 		errno = ENOMEM;
 		return -1;
 	}
-	return real(fds, n, ms);
+	return real_poll(fds, n, ms);
 }
 
 // glibc's _FORTIFY_SOURCE turns poll() calls into this; route them the same way.
