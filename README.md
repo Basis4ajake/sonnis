@@ -69,6 +69,22 @@ drag lists to scroll, and tap the ▶ on an album row to play it without opening
 
 Sonnis is a hobby project and is not affiliated with or endorsed by Sonos, Inc.
 
+### Quickest: scan the QR code with FBI
+
+<img src="meta/install-qr.png" alt="QR code linking to the latest sonnis.cia" width="180" align="right">
+
+If you have [FBI](https://github.com/lifehackerhansol/FBI) installed, you
+don't need a PC or to take out the SD card:
+
+1. Connect the console to Wi-Fi.
+2. Open **FBI → Remote Install → Scan QR Code**.
+3. Point the camera at this code and confirm the install.
+
+Sonnis appears on the Home Menu. The code always fetches the newest release,
+so scanning it again later updates the app; your settings are kept.
+
+### Or copy it to the SD card
+
 1. Download `sonnis-<version>.zip` from the
    [latest release](https://github.com/Basis4ajake/sonnis/releases/latest).
 2. Extract it to the **root of your SD card**. It puts the app at
@@ -78,10 +94,11 @@ Sonnis is a hobby project and is not affiliated with or endorsed by Sonos, Inc.
 4. Make sure the 2DS is connected to the **same Wi-Fi network** as your Sonos
    system (System Settings → Internet Settings).
 
-**Prefer a Home Menu icon?** Download `sonnis.cia` from the same release
-instead and install it with [FBI](https://github.com/lifehackerhansol/FBI)
-(or another CIA installer). It's the same app; settings are shared with the
-`.3dsx` version. Uninstall it from System Settings → Data Management.
+**Prefer a Home Menu icon without the QR code?** Download `sonnis.cia` from
+the same release instead and install it with
+[FBI](https://github.com/lifehackerhansol/FBI) (or another CIA installer).
+It's the same app; settings are shared with the `.3dsx` version. Uninstall it
+from System Settings → Data Management.
 
 Settings are saved to `sdmc:/3ds/sonnis/settings.ini` (plain text, safe to edit
 on a PC) and history to `sdmc:/3ds/sonnis/history.txt`.
