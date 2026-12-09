@@ -7,6 +7,7 @@ neither PIL nor fonts):
   meta/banner.wav  short two-note chime played with it (ffmpeg, < 3 s)
 
 Usage: python3 tools/make_banner.py   (needs Pillow, DejaVu fonts, ffmpeg)
+Run python3 tools/make_icon.py first if the icon changed (it draws icon.png).
 """
 import pathlib
 import subprocess
