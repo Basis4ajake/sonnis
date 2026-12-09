@@ -451,6 +451,63 @@ static void history_cap(void)
 	remove(SETTINGS_DIR "/history.txt");
 }
 
+static long file_size(const char *path)
+{
+	struct stat st;
+	return stat(path, &st) == 0 ? (long)st.st_size : -1;
+}
+
+static bool file_contains(const char *path, const char *needle)
+{
+	FILE *f = fopen(path, "rb");
+	if (!f) return false;
+	static char buf[1 << 20];
+	size_t n = fread(buf, 1, sizeof buf - 1, f);
+	fclose(f);
+	buf[n] = 0;
+	return strstr(buf, needle) != NULL;
+}
+
+static void log_redaction(void)
+{
+	// A failing album-art fetch is logged; its query string (track and
+	// account ids) must not be (audit V5).
+	script_t s = { .data = "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello", .stall_ms = 1000, .stall_after = 10 };
+	fake_start(&s, 1);
+	http_response_t r;
+	CHECK_INT(get("/getaa?s=1&u=x-sonos-spotify%3aSECRETTRACK%3fsn%3d7", &r, 4096, 300), HTTP_ERR_TIMEOUT);
+	http_response_free(&r);
+	fake_stop();
+	CHECK(file_contains(NETLOG_FILE, "/getaa?..."));
+	CHECK(!file_contains(NETLOG_FILE, "SECRETTRACK"));
+	char lines[NETLOG_LINES][NETLOG_WIDTH];
+	int n = netlog_copy(lines, NETLOG_LINES);
+	CHECK(n > 0);
+	for (int i = 0; i < n; i++) CHECK(!strstr(lines[i], "SECRETTRACK"));
+}
+
+static void log_rotation(void)
+{
+	// The log never grows past two files of about NETLOG_FILE_MAX (V5).
+	remove(NETLOG_FILE);
+	remove(NETLOG_FILE_OLD);
+	char line[200];
+	memset(line, 'x', sizeof line - 1);
+	line[sizeof line - 1] = 0;
+	long written = 0;
+	for (int i = 0; written < 3L * NETLOG_FILE_MAX; i++) {
+		netlog_file_line(line);
+		written += (long)sizeof line;
+	}
+	long cur = file_size(NETLOG_FILE), old = file_size(NETLOG_FILE_OLD);
+	CHECK(cur > 0 && cur <= NETLOG_FILE_MAX + (long)sizeof line);
+	CHECK(old > NETLOG_FILE_MAX && old <= NETLOG_FILE_MAX + (long)sizeof line);
+	// netlog() goes through the same path.
+	for (int i = 0; i < 2000; i++) netlog("event %d %s", i, line);
+	CHECK(file_size(NETLOG_FILE) <= NETLOG_FILE_MAX + 400);
+	CHECK(file_size(NETLOG_FILE_OLD) <= NETLOG_FILE_MAX + 400);
+}
+
 int main(void)
 {
 	// Everything the code writes goes under a fresh scratch directory.
@@ -459,6 +516,6 @@ int main(void)
 	netlog_init();
 	RUN(http_complete_and_cut); RUN(http_bad_framing); RUN(http_size_caps); RUN(http_stalls);
 	RUN(http_request_line_guard); RUN(soap_retries); RUN(untrusted_numbers); RUN(browse_entry_cap);
-	RUN(album_art); RUN(history_cap);
+	RUN(album_art); RUN(history_cap); RUN(log_redaction); RUN(log_rotation);
 	TEST_SUMMARY("net (fake speaker)");
 }

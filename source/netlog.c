@@ -35,10 +35,30 @@ void netlog(const char *fmt, ...)
 	else head = (head + 1) % NETLOG_LINES;
 	LightLock_Unlock(&lock);
 
+	netlog_file_line(line);
+}
+
+void netlog_file_line(const char *line)
+{
+	// (The SD card's FAT file system has no permissions; the mode is ignored.)
 	mkdir("sdmc:/3ds", 0777);
 	mkdir("sdmc:/3ds/sonnis", 0777);
-	FILE *f = fopen("sdmc:/3ds/sonnis/debug.log", "a");
-	if (f) { fprintf(f, "%s\n", line); fclose(f); }
+	FILE *f = fopen(NETLOG_FILE, "a");
+	if (!f) return;
+	// Keep the log from growing forever: once it passes NETLOG_FILE_MAX it
+	// becomes the single ".old" file and a fresh one is started, so at most
+	// two files of that size ever exist.
+	long size = -1;
+	if (fseek(f, 0, SEEK_END) == 0) size = ftell(f);
+	if (size > NETLOG_FILE_MAX) {
+		fclose(f);
+		remove(NETLOG_FILE_OLD); // FAT rename won't replace an existing file
+		rename(NETLOG_FILE, NETLOG_FILE_OLD);
+		f = fopen(NETLOG_FILE, "a");
+		if (!f) return;
+	}
+	fprintf(f, "%s\n", line);
+	fclose(f);
 }
 
 int netlog_copy(char out[][NETLOG_WIDTH], int max)

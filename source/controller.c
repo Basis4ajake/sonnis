@@ -433,8 +433,7 @@ static void diag_log(const char *line)
 	if (st.diag_count < (int)(sizeof st.diag / sizeof st.diag[0]))
 		str_copy(st.diag[st.diag_count++], line, sizeof st.diag[0]);
 	ctrl_unlock();
-	FILE *f = fopen(SETTINGS_DIR "/debug.log", "a");
-	if (f) { fprintf(f, "%s\n", line); fclose(f); }
+	netlog_file_line(line);
 }
 
 static void do_diag(const char *ip)
@@ -443,10 +442,9 @@ static void do_diag(const char *ip)
 	st.diag_count = 0;
 	st.diag_running = true;
 	ctrl_unlock();
-	mkdir("sdmc:/3ds", 0777);
-	mkdir(SETTINGS_DIR, 0777);
-	FILE *f = fopen(SETTINGS_DIR "/debug.log", "a");
-	if (f) { fprintf(f, "\n=== diagnostics (Sonnis %s) ===\n", APP_VERSION); fclose(f); }
+	char head[64];
+	snprintf(head, sizeof head, "\n=== diagnostics (Sonnis %s) ===", APP_VERSION);
+	netlog_file_line(head);
 	diag_run(ip, diag_log);
 	ctrl_lock();
 	st.diag_running = false;
