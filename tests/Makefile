@@ -21,7 +21,7 @@ S        = ../source
 export ASAN_OPTIONS  = abort_on_error=1:detect_leaks=1
 export UBSAN_OPTIONS = print_stacktrace=1:halt_on_error=1
 
-TESTS = xml http
+TESTS = xml http topology
 
 .PHONY: all clean run language
 all: run language
@@ -40,6 +40,9 @@ $(B)/test_xml: test_xml.c $(S)/xml_util.c test.h | $(B)
 
 $(B)/test_http: test_http.c $(S)/http_parse.c $(S)/xml_util.c test.h | $(B)
 	$(COMPILE) -o $@ test_http.c $(S)/http_parse.c $(S)/xml_util.c $(LDLIBS)
+
+$(B)/test_topology: test_topology.c $(S)/sonos_topology.c $(S)/http_parse.c $(S)/xml_util.c test.h | $(B)
+	$(COMPILE) -o $@ test_topology.c $(S)/sonos_topology.c $(S)/http_parse.c $(S)/xml_util.c $(LDLIBS)
 
 $(B):
 	@mkdir -p $(B)
