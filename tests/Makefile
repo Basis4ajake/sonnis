@@ -24,8 +24,8 @@ export UBSAN_OPTIONS = print_stacktrace=1:halt_on_error=1
 
 TESTS = xml http topology net logserver_release logserver_dev
 
-.PHONY: all clean run language fuzz
-all: run language
+.PHONY: all clean run language fuzz release-tool
+all: run language release-tool
 
 run: $(addprefix $(B)/test_,$(TESTS))
 	@set -e; for t in $^; do ./$$t; done
@@ -41,6 +41,11 @@ fuzz: $(B)/test_xml $(B)/test_http $(B)/test_topology
 
 language:
 	@sh check_language.sh
+
+# Self-test of tools/verify_release.py (skipped if there is no python3).
+release-tool:
+	@if command -v python3 >/dev/null; then python3 -I test_verify_release.py; \
+	else echo "python3 not found: skipping the verify_release self-test"; fi
 
 COMPILE = $(CC) $(CFLAGS) $(SAN) $(CPPFLAGS)
 
