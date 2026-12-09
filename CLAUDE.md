@@ -1,18 +1,20 @@
 # Sonnis
 
 A Sonos remote for the Nintendo 2DS / 3DS family: homebrew, written in C,
-about 6,000 lines in `source/`. It controls speakers over their local
+about 6,700 lines in `source/`. It controls speakers over their local
 UPnP/SOAP interface (TCP 1400). See `README.md` for users and
 `ARCHITECTURE.md` for the design.
 
 ## Build and test
 
 ```sh
-make test          # host unit tests + fuzz loop (gcc or clang, ASan + UBSan); no devkitARM needed
+make test          # host tests: parsers, fake speaker, log server, fuzz loops (ASan + UBSan); no devkitARM needed
 make               # release build -> sonnis.3dsx   (needs devkitARM + libctru)
 make DEV=1         # dev build -> sonnis-dev.3dsx   (adds Wi-Fi upload / crash dumps; never publish)
 make cia           # sonnis.cia (run `sh tools/get_ctr_tools.sh` once first)
 make dist          # dist/sonnis-<version>.zip
+make verify-release   # tools/verify_release.py on the .3dsx, .cia and ZIP
+make -C tests fuzz    # longer randomized parser fuzzing (seed printed)
 ```
 
 Run `make clean` when toggling `SOUND=1`. CI uses the `devkitpro/devkitarm`
@@ -47,7 +49,15 @@ Security
   lengths, cap allocations. Parsing code must be host-testable and covered by
   `tests/`.
 - Dev-only endpoints stay behind `#ifdef SONNIS_DEV` and out of every release
-  artifact; `tools/verify_release.py` must keep passing.
+  artifact; `tools/verify_release.py` must keep passing (and must keep
+  failing on a dev build: add a marker for any new dev-only feature). In dev
+  builds they stay off until armed on the console and need the session
+  token; keep both.
+- The log server must never block on a client: bounded head size and
+  deadline, non-blocking sockets, every wait checks the stop flag, and a
+  thread that did not join is never freed. `tests/test_logserver.c` covers
+  this.
+- Never log query strings or other track/account identifiers.
 - The SD card (FAT) has no file permissions, so files cannot be made
   owner-only; keep what is written there minimal.
 - Fix code-scanning findings rather than dismissing them.

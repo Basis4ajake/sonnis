@@ -1,0 +1,24 @@
+name: Feature request
+description: Suggest an idea for Sonnis.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Sonnis runs on a 268 MHz console with no practical TLS, so anything
+        that needs Sonos's cloud (streaming-service browsing, account-wide
+        history) is out of reach; see "What needs the cloud" in the README.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do that you can't today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Anything you tried instead?

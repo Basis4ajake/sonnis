@@ -1,0 +1,63 @@
+name: Hardware report
+description: Tell us how Sonnis runs on your console model (works or not).
+labels: [hardware-report]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Only the original 2DS has been tested. Reports from every other model
+        are very welcome, including "everything works". The full checklist is
+        in docs/HARDWARE_TESTING.md.
+
+        **Privacy:** this issue is public. Don't post room or speaker names,
+        IP addresses or network names.
+  - type: dropdown
+    id: model
+    attributes:
+      label: Console model
+      options:
+        - Nintendo 2DS (original)
+        - New Nintendo 2DS XL
+        - Nintendo 3DS (original)
+        - Nintendo 3DS XL
+        - New Nintendo 3DS
+        - New Nintendo 3DS XL
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Sonnis version and install type
+      placeholder: 1.0.0, .3dsx
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: System version and Luma3DS version
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: What worked?
+      options:
+        - label: Speakers found on first launch
+        - label: Room list and groups correct
+        - label: Play / pause / next / previous / volume
+        - label: Track info and album art
+        - label: Join and leave a group
+        - label: Favorites, playlists, queue, library, radio
+        - label: Reconnects after sleep / wake
+        - label: Recovers when a speaker or Wi-Fi goes away and comes back
+        - label: 15 minutes of use without slowdown or crash
+        - label: Text readable, touch works, animations smooth
+        - label: Network diagnostics and Network log screen
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything that didn't work, or felt slow?
+      description: Steps, what you saw, how long things took.
+  - type: textarea
+    id: log
+    attributes:
+      label: Network log (optional, with private details removed)
+      render: text

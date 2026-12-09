@@ -35,9 +35,13 @@ The full review is in [docs/AUDIT.md](docs/AUDIT.md). In short:
   has no telemetry and no update check.
 - It listens on the network in exactly one situation: while the
   **Network log** screen is open, a small HTTP server on TCP port 8080 serves
-  the app's own debug log, read-only, to anyone on the same network. It stops
-  when you leave that screen. The log contains speaker addresses and room
-  names.
+  the last 128 KB of the app's own debug log, read-only, to anyone on the
+  same network. It stops when you leave that screen. The log contains
+  speaker addresses, room names and request paths (query strings, which can
+  identify tracks or streaming accounts, are removed before logging). The
+  server handles one request at a time and drops clients that are slow,
+  silent or stop reading after a few seconds, so a misbehaving device cannot
+  hang the app.
 - UPnP has no authentication. Any device on your network can pretend to be a
   speaker, so everything a "speaker" sends is treated as untrusted.
 
@@ -56,14 +60,37 @@ AddressSanitizer and UndefinedBehaviorSanitizer (see
   dumps. That code is removed at compile time, not switched off, and CI
   checks every release artifact for it.
 - Dev builds (`make DEV=1`, never published) add Wi-Fi app upload and crash
-  dump download for the developer's own console. See the dev-build notes in
-  the README before using one on a shared network.
+  dump download for the developer's own console. These stay **off** until
+  someone presses Y on the console's Network log screen, which shows a
+  random one-session token; every dev request must carry it, and five wrong
+  tokens switch the endpoints off again. The token protects against other
+  devices on the network, not against someone who can see the screen or
+  watch the plain-HTTP traffic; use dev builds on networks you trust.
 - Sound playback code is only built with `make SOUND=1` and is not in
   published builds. No audio recordings are distributed with Sonnis.
+- `tools/verify_release.py` checks the `.3dsx`, the `.cia` (after
+  decompressing its code) and the ZIP for dev-only and sound-only code; CI
+  runs it on every build and before creating a release, and proves on a dev
+  build that it still detects that code.
 
 ### Stored data
 
 Settings, play history and the debug log are plain-text files under
 `sdmc:/3ds/sonnis/`. The SD card's FAT file system has no permissions, so
 they are readable by any other homebrew on the console and by anyone holding
-the card.
+the card. `settings.ini` holds speaker IDs (derived from their MAC addresses)
+and IP addresses; `history.txt` holds what was played, including playback
+URIs; `debug.log` (rotated at 256 KB, one old copy kept as `debug.old.log`)
+holds network events. Review them before sharing them in a bug report.
+
+### Supply chain
+
+- The toolchain image is pinned by digest; every GitHub Action is pinned to
+  a full commit SHA; Dependabot proposes action updates for review.
+- The CIA tools (makerom, bannertool) are built from source at reviewed,
+  hash-checked commits (`tools/get_ctr_tools.sh`).
+- The only vendored library is `stb_image` (JPEG and PNG decoders only,
+  inputs capped at 2 MB and 4096 pixels per side).
+- Workflows run with a read-only token; only the tag-triggered job that
+  creates a *draft* release can write, and releases carry SHA-256 checksums.
+  See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for licences.

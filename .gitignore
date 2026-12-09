@@ -8,3 +8,4 @@ dist/
 tools/bin/
 *.cia
 tests/build/
+__pycache__/
