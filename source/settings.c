@@ -164,7 +164,9 @@ void history_load(lib_list_t *out)
 	FILE *f = fopen(HISTORY_PATH, "r");
 	if (!f) return;
 	char *line = malloc(HISTORY_LINE_MAX);
-	while (line && fgets(line, HISTORY_LINE_MAX, f)) {
+	// At most MAX_HISTORY entries are ever written; don't load more than that
+	// from a hand-edited or damaged file.
+	while (line && out->count < MAX_HISTORY && fgets(line, HISTORY_LINE_MAX, f)) {
 		char *fields[4] = { 0 };
 		char *p = line;
 		for (int i = 0; i < 4 && p; i++) {

@@ -21,7 +21,7 @@ S        = ../source
 export ASAN_OPTIONS  = abort_on_error=1:detect_leaks=1
 export UBSAN_OPTIONS = print_stacktrace=1:halt_on_error=1
 
-TESTS = xml http topology
+TESTS = xml http topology net
 
 .PHONY: all clean run language
 all: run language
@@ -43,6 +43,13 @@ $(B)/test_http: test_http.c $(S)/http_parse.c $(S)/xml_util.c test.h | $(B)
 
 $(B)/test_topology: test_topology.c $(S)/sonos_topology.c $(S)/http_parse.c $(S)/xml_util.c test.h | $(B)
 	$(COMPILE) -o $@ test_topology.c $(S)/sonos_topology.c $(S)/http_parse.c $(S)/xml_util.c $(LDLIBS)
+
+# The client code itself, against a fake speaker on 127.0.0.1:1400. shim/
+# stands in for libctru.
+NET_SRC = $(S)/sonos_http.c $(S)/sonos_player.c $(S)/sonos_library.c $(S)/albumart.c \
+          $(S)/settings.c $(S)/ui_theme.c $(S)/netlog.c $(S)/http_parse.c $(S)/xml_util.c shim/shim.c
+$(B)/test_net: test_net.c $(NET_SRC) test.h shim/3ds.h | $(B)
+	$(COMPILE) -o $@ test_net.c $(NET_SRC) $(LDLIBS)
 
 $(B):
 	@mkdir -p $(B)

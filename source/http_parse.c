@@ -67,6 +67,9 @@ long http_content_length(const char *buf, size_t header_len)
 
 int http_eof_result(size_t len, size_t header_len, long content_len)
 {
+	// Closed before the header block was complete (or before anything was
+	// sent): the reply was lost, not malformed.
+	if (header_len == 0) return HTTP_ERR_IO;
 	if (content_len >= 0 && header_len > 0 && len >= header_len && len - header_len < (size_t)content_len)
 		return HTTP_ERR_IO;
 	return HTTP_OK;

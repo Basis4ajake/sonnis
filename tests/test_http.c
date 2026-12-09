@@ -52,7 +52,8 @@ static void eof_cases(void)
 	CHECK_INT(http_eof_result(109, 100, 10), HTTP_ERR_IO);   // cut short: never "complete"
 	CHECK_INT(http_eof_result(100, 100, 0), HTTP_OK);
 	CHECK_INT(http_eof_result(500, 100, HTTP_LEN_NONE), HTTP_OK); // read-to-close is fine
-	CHECK_INT(http_eof_result(50, 0, 10), HTTP_OK);           // no header yet: caller sees PROTO later
+	CHECK_INT(http_eof_result(50, 0, HTTP_LEN_NONE), HTTP_ERR_IO); // headers never finished
+	CHECK_INT(http_eof_result(0, 0, HTTP_LEN_NONE), HTTP_ERR_IO);  // closed without a word
 	CHECK_INT(http_eof_result(120, 100, 10), HTTP_OK);        // extra bytes do no harm
 }
 

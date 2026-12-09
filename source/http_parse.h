@@ -35,7 +35,8 @@ long http_content_length(const char *buf, size_t header_len);
 
 // What a closed connection means once `len` bytes have arrived: HTTP_OK when
 // the response is whole, HTTP_ERR_IO when the speaker promised more body
-// than it sent (so a cut-off reply is never mistaken for a complete one).
+// than it sent, or closed before the headers were complete (so a cut-off
+// reply is never mistaken for a complete one, and can be retried).
 int http_eof_result(size_t len, size_t header_len, long content_len);
 
 // True if the NUL-terminated header block declares a chunked body. Looks only
