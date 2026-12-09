@@ -6,8 +6,10 @@
 // Dev builds only (make DEV=1, defines SONNIS_DEV): GET /dumps lists Luma3DS
 // ARM11 crash dumps, GET /dump/<name> downloads one, PUT /install saves the
 // app to sdmc:/3ds/sonnis/sonnis.3dsx and PUT /sounds/<name>.wav adds a sound
-// bite. They are off until armed on the console (logserver_dev_arm) and then
-// need the session token shown there:
+// bite (known event names only). Request names never become paths: uploads go
+// to fixed names, dumps only by a name the dump folder lists. They are off
+// until armed on the console (logserver_dev_arm) and then need the session
+// token shown there:
 //   curl -H "X-Sonnis-Token: <token>" -T file http://<2ds-ip>:8080/install
 // Release builds compile all of it out and answer "not available in this
 // build".

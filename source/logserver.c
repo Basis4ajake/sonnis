@@ -290,6 +290,44 @@ static bool safe_name(const char *n)
 	return true;
 }
 
+#ifdef SONNIS_SOUND
+// The sound bites PUT /sounds/<name> may add: the events sound_play() knows,
+// plus a few random*.wav. The file is always written under the name from this
+// table, never under a name taken from the request.
+static const char *const sound_uploads[] = {
+	"start.wav", "eleven.wav", "bears.wav", "sharon.wav", "lastsong.wav", "quit.wav",
+	"random1.wav", "random2.wav", "random3.wav", "random4.wav", "random5.wav",
+	"random6.wav", "random7.wav", "random8.wav", "random9.wav",
+};
+
+// The table entry matching `name` (ASCII case ignored, as on FAT), or NULL.
+static const char *sound_upload_name(const char *name)
+{
+	for (size_t i = 0; i < sizeof sound_uploads / sizeof *sound_uploads; i++)
+		if (!strcasecmp(name, sound_uploads[i])) return sound_uploads[i];
+	return NULL;
+}
+#endif
+
+// Finds the crash dump called `name` by listing DUMP_DIR, and builds its path
+// from the directory entry's own name (exact match), so only a file that is
+// really in the folder, and listed by GET /dumps, can be read.
+static bool find_dump(const char *name, char *full, size_t cap)
+{
+	bool found = false;
+	DIR *d = opendir(DUMP_DIR);
+	if (!d) return false;
+	struct dirent *e;
+	while (!found && (e = readdir(d))) {
+		if (e->d_name[0] == '.' || !safe_name(e->d_name) || strlen(e->d_name) > 64) continue;
+		if (strcmp(e->d_name, name)) continue;
+		snprintf(full, cap, DUMP_DIR "/%s", e->d_name);
+		found = true;
+	}
+	closedir(d);
+	return found;
+}
+
 // PUT body -> file. Written to <dest>.part and renamed only when complete,
 // so a dropped upload never leaves a half-written app or clip behind.
 static void receive_upload(int c, const char *dest, long len, const char *early, int early_n)
@@ -364,18 +402,21 @@ static bool serve_dev(int c, const char *method, const char *path, const char *q
 		long len = http_content_length(req, head_len); // strict: digits only, headers only
 		const char *body = req + head_len;
 		int early = used - (int)head_len;
-		char dest[300];
 		if (!strcmp(path, "/install")) {
-			snprintf(dest, sizeof dest, "%s", INSTALL_PATH);
-			receive_upload(c, dest, len, body, early);
+			receive_upload(c, INSTALL_PATH, len, body, early);
 #ifdef SONNIS_SOUND
-		} else if (!strncmp(path, "/sounds/", 8) && safe_name(path + 8) && strlen(path) > 12 &&
-		           !strcasecmp(path + strlen(path) - 4, ".wav")) {
-			snprintf(dest, sizeof dest, SOUND_DIR "/%s", path + 8);
+		} else if (!strncmp(path, "/sounds/", 8) && sound_upload_name(path + 8)) {
+			char dest[300];
+			snprintf(dest, sizeof dest, SOUND_DIR "/%s", sound_upload_name(path + 8));
 			receive_upload(c, dest, len, body, early);
 #endif
 		} else {
-			respond_text(c, "404 Not Found", "PUT /install or /sounds/<name>.wav\n");
+#ifdef SONNIS_SOUND
+			respond_text(c, "404 Not Found", "PUT /install or /sounds/<event>.wav "
+			             "(start, eleven, bears, sharon, lastsong, quit, random1..random9)\n");
+#else
+			respond_text(c, "404 Not Found", "PUT /install\n");
+#endif
 		}
 	} else if (!strcmp(path, "/dumps")) {
 		// Newline-separated list of "name size".
@@ -399,9 +440,8 @@ static bool serve_dev(int c, const char *method, const char *path, const char *q
 		const char *name = path + 6;
 		if (!safe_name(name)) { respond_text(c, "400 Bad Request", "bad name\n"); return true; }
 		char full[300];
-		snprintf(full, sizeof full, DUMP_DIR "/%s", name);
 		size_t size = 0;
-		char *data = read_tail(full, MAX_FILE, &size);
+		char *data = find_dump(name, full, sizeof full) ? read_tail(full, MAX_FILE, &size) : NULL;
 		if (!data) { respond_text(c, "404 Not Found", "not found\n"); return true; }
 		respond(c, "200 OK", "application/octet-stream", data, size);
 		free(data);

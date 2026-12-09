@@ -376,9 +376,22 @@ static void dev_upload_framing(void)
 	CHECK(status_is(put("/sounds/a/b.wav", token, "x", 1, NULL), "404"));
 	CHECK(status_is(put("/sounds/clip.exe", token, "x", 1, NULL), "404"));
 	CHECK(status_is(put("/sounds/.wav", token, "x", 1, NULL), "404"));
+	// Only the sound-bite names the app plays are accepted.
+	CHECK(status_is(put("/sounds/clip.wav", token, "x", 1, NULL), "404"));
+	CHECK(status_is(put("/sounds/random10.wav", token, "x", 1, NULL), "404"));
+	CHECK(status_is(put("/sounds/start.wav.wav", token, "x", 1, NULL), "404"));
+	CHECK(status_is(put("/sounds/start", token, "x", 1, NULL), "404"));
+	CHECK(status_is(put("/sounds/", token, "x", 1, NULL), "404"));
+	CHECK_INT(file_size("sdmc:/3ds/sonnis/sounds/clip.wav"), -1);
 	mkdir("sdmc:/3ds/sonnis/sounds", 0700);
 	CHECK(status_is(put("/sounds/start.wav", token, "RIFF", 4, NULL), "200"));
 	CHECK_INT(file_size("sdmc:/3ds/sonnis/sounds/start.wav"), 4);
+	CHECK(status_is(put("/sounds/random9.wav", token, "RIFF9", 5, NULL), "200"));
+	CHECK_INT(file_size("sdmc:/3ds/sonnis/sounds/random9.wav"), 5);
+	// Saved under the table's own spelling, whatever case was sent.
+	CHECK(status_is(put("/sounds/QUIT.WAV", token, "RIFFQ", 5, NULL), "200"));
+	CHECK_INT(file_size("sdmc:/3ds/sonnis/sounds/quit.wav"), 5);
+	CHECK_INT(file_size("sdmc:/3ds/sonnis/sounds/QUIT.WAV"), -1);
 }
 
 static void dev_dumps(void)
@@ -404,6 +417,15 @@ static void dev_dumps(void)
 		r = ask(req, 0);
 		CHECK(status_is(r, "400") || status_is(r, "404"));
 		CHECK(strstr(r, "NOT-A-DUMP") == NULL);
+	}
+	// Well-formed names are served only if the dump folder lists them, exactly.
+	static const char *absent[] = { "secret.txt", "crash_dump_00000002.dmp", "CRASH_DUMP_00000001.DMP",
+	                                "crash_dump_00000001.dm" };
+	for (size_t i = 0; i < sizeof absent / sizeof *absent; i++) {
+		snprintf(req, sizeof req, "GET /dump/%s HTTP/1.1\r\nX-Sonnis-Token: %s\r\n\r\n", absent[i], token);
+		r = ask(req, 0);
+		CHECK(status_is(r, "404"));
+		CHECK(strstr(r, "NOT-A-DUMP") == NULL && strstr(r, "DUMPDATA") == NULL);
 	}
 }
 

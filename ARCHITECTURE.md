@@ -388,9 +388,9 @@ any device on the same Wi-Fi can reach it while that screen is open.
 |---|---|---|
 | `GET /` | all | Last 128 KB of `debug.log` |
 | `GET /dumps` | dev, armed, token | Lists Luma3DS ARM11 crash dumps |
-| `GET /dump/<name>` | dev, armed, token | Downloads one dump (name checked: no paths, no `..`) |
+| `GET /dump/<name>` | dev, armed, token | Downloads one dump (only a name the dump folder lists, exactly; the path is built from the folder entry) |
 | `PUT /install` | dev, armed, token | Saves the body as `sdmc:/3ds/sonnis/sonnis.3dsx` (keeps a netloaded build) |
-| `PUT /sounds/<name>.wav` | dev + `SOUND=1`, armed, token | Adds a sound bite |
+| `PUT /sounds/<name>.wav` | dev + `SOUND=1`, armed, token | Adds a sound bite; only the event names (`start`, `eleven`, `bears`, `sharon`, `lastsong`, `quit`, `random1`..`random9`), saved under the built-in spelling |
 
 **Release builds** contain only `GET /`; the other requests are compiled out
 (`SONNIS_DEV` is not defined) and answer `not available in this build`. A

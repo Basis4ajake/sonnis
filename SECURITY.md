@@ -68,6 +68,10 @@ AddressSanitizer and UndefinedBehaviorSanitizer (see
   tokens switch the endpoints off again. The token protects against other
   devices on the network, not against someone who can see the screen or
   watch the plain-HTTP traffic; use dev builds on networks you trust.
+  File names in these requests never become paths: an upload is saved under
+  a fixed name from a built-in list (the app, or one of the known sound-bite
+  names), and a crash dump is served only if the dump folder lists that exact
+  name, using the folder's own entry.
 - Sound playback code is only built with `make SOUND=1` and is not in
   published builds. No audio recordings are distributed with Sonnis.
 - `tools/verify_release.py` checks the `.3dsx`, the `.cia` (after
