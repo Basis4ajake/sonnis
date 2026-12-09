@@ -43,10 +43,10 @@ typedef struct {
 static struct {
 	pthread_t tid;
 	int listen_fd;
-	volatile bool stop;
+	bool stop;  // accessed with __atomic builtins only
 	script_t script[MAX_SCRIPT];
 	int nscript;
-	volatile int conns;
+	int conns;  // same
 	char req[MAX_SCRIPT][8192]; // what the client sent, per connection
 } fake;
 
@@ -75,12 +75,12 @@ static void read_request(int c, char *out, size_t cap)
 static void *fake_main(void *arg)
 {
 	(void)arg;
-	while (!fake.stop) {
+	while (!__atomic_load_n(&fake.stop, __ATOMIC_SEQ_CST)) {
 		struct pollfd p = { .fd = fake.listen_fd, .events = POLLIN };
 		if (poll(&p, 1, 20) <= 0) continue;
 		int c = accept(fake.listen_fd, NULL, NULL);
 		if (c < 0) continue;
-		int i = fake.conns++;
+		int i = __atomic_fetch_add(&fake.conns, 1, __ATOMIC_SEQ_CST);
 		script_t s = i < fake.nscript ? fake.script[i] : fake.script[fake.nscript - 1];
 		read_request(c, fake.req[i < MAX_SCRIPT ? i : MAX_SCRIPT - 1], sizeof fake.req[0]);
 		if (s.data) {
@@ -88,7 +88,7 @@ static void *fake_main(void *arg)
 			size_t first = s.stall_ms && s.stall_after < len ? s.stall_after : len;
 			send(c, s.data, first, MSG_NOSIGNAL);
 			if (s.stall_ms) {
-				for (int t = 0; t < s.stall_ms && !fake.stop; t += 10) svcSleepThread(10 * 1000000LL);
+				for (int t = 0; t < s.stall_ms && !__atomic_load_n(&fake.stop, __ATOMIC_SEQ_CST); t += 10) svcSleepThread(10 * 1000000LL);
 				if (first < len) send(c, s.data + first, len - first, MSG_NOSIGNAL);
 			}
 		}
@@ -102,8 +102,8 @@ static void fake_start(const script_t *s, int n)
 	memset(fake.req, 0, sizeof fake.req);
 	memcpy(fake.script, s, sizeof *s * (size_t)n);
 	fake.nscript = n;
-	fake.conns = 0;
-	fake.stop = false;
+	__atomic_store_n(&fake.conns, 0, __ATOMIC_SEQ_CST);
+	__atomic_store_n(&fake.stop, false, __ATOMIC_SEQ_CST);
 	fake.listen_fd = socket(AF_INET, SOCK_STREAM, 0);
 	int one = 1;
 	setsockopt(fake.listen_fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
@@ -118,10 +118,12 @@ static void fake_start(const script_t *s, int n)
 
 static void fake_stop(void)
 {
-	fake.stop = true;
+	__atomic_store_n(&fake.stop, true, __ATOMIC_SEQ_CST);
 	pthread_join(fake.tid, NULL);
 	close(fake.listen_fd);
 }
+
+static int conns(void) { return __atomic_load_n(&fake.conns, __ATOMIC_SEQ_CST); }
 
 // One scripted reply for every connection.
 static void fake_one(const char *data)
@@ -156,10 +158,10 @@ static void http_complete_and_cut(void)
 	fake_one("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello");
 	CHECK_INT(get("/x", &r, 4096, 2000), HTTP_OK);
 	CHECK_INT(r.status, 200); CHECK_INT(r.len, 5); CHECK_STR(r.body, "hello");
+	http_response_free(&r);
+	fake_stop(); // joins the fake speaker: its record of the request is complete
 	CHECK(strstr(fake.req[0], "GET /x HTTP/1.1\r\n") == fake.req[0]);
 	CHECK(strstr(fake.req[0], "\r\nUser-Agent: Sonnis/test (Nintendo 3DS)\r\n") != NULL);
-	http_response_free(&r);
-	fake_stop();
 
 	// Speaker drops the connection 3 bytes short (audit V6).
 	fake_one("HTTP/1.1 200 OK\r\nContent-Length: 8\r\n\r\nhello");
@@ -269,7 +271,7 @@ static void http_request_line_guard(void)
 	CHECK_INT(http_request(IP, 0, "GET", "/", NULL, NULL, 0, &r, 4096, 500), HTTP_ERR_PROTO);
 	CHECK_INT(http_request(IP, 70000, "GET", "/", NULL, NULL, 0, &r, 4096, 500), HTTP_ERR_PROTO);
 	svcSleepThread(100 * 1000000LL);
-	CHECK_INT(fake.conns, 0);
+	CHECK_INT(conns(), 0);
 	http_response_free(&r);
 	fake_stop();
 }
@@ -282,7 +284,7 @@ static void soap_retries(void)
 	script_t lost_then_ok[2] = { { .data = NULL }, { .data = soap_ok("<u:PlayResponse/>") } };
 	fake_start(lost_then_ok, 2);
 	CHECK_INT(sonos_play(IP), HTTP_OK);
-	CHECK_INT(fake.conns, 2);
+	CHECK_INT(conns(), 2);
 	fake_stop();
 
 	// Same for a cut-off reply (was taken as complete before the V6 fix).
@@ -290,7 +292,7 @@ static void soap_retries(void)
 	                            { .data = soap_ok("<u:PlayResponse/>") } };
 	fake_start(cut_then_ok, 2);
 	CHECK_INT(sonos_play(IP), HTTP_OK);
-	CHECK_INT(fake.conns, 2);
+	CHECK_INT(conns(), 2);
 	fake_stop();
 
 	// Reply lost on Next: repeating it would skip two tracks. Not retried.
@@ -298,21 +300,21 @@ static void soap_retries(void)
 	fake_start(lost, 1);
 	CHECK(sonos_next(IP) != HTTP_OK);
 	svcSleepThread(300 * 1000000LL);
-	CHECK_INT(fake.conns, 1);
+	CHECK_INT(conns(), 1);
 	fake_stop();
 
 	// UPnP 701 (busy): retried even for Next, since nothing was done.
 	script_t busy_then_ok[2] = { { .data = FAULT_701 }, { .data = soap_ok("<u:NextResponse/>") } };
 	fake_start(busy_then_ok, 2);
 	CHECK_INT(sonos_next(IP), HTTP_OK);
-	CHECK_INT(fake.conns, 2);
+	CHECK_INT(conns(), 2);
 	fake_stop();
 
 	// Other faults are final, and the code is reported.
 	fake_one("HTTP/1.1 500 Internal Server Error\r\nContent-Length: 26\r\n\r\n<errorCode>714</errorCode>");
 	CHECK_INT(sonos_play(IP), HTTP_ERR_STATUS);
 	CHECK_INT(soap_last_upnp_error(), 714);
-	CHECK_INT(fake.conns, 1);
+	CHECK_INT(conns(), 1);
 	fake_stop();
 }
 
@@ -425,7 +427,7 @@ static void album_art(void)
 	CHECK(albumart_fetch(IP, NULL) == NULL);
 	CHECK(albumart_fetch(IP, "") == NULL);
 	svcSleepThread(100 * 1000000LL);
-	CHECK_INT(fake.conns, 0);
+	CHECK_INT(conns(), 0);
 	fake_stop();
 }
 
@@ -509,6 +511,24 @@ static void log_rotation(void)
 	CHECK(file_size(NETLOG_FILE_OLD) <= NETLOG_FILE_MAX + 400);
 }
 
+static void *log_writer(void *arg)
+{
+	for (int i = 0; i < 1500; i++) netlog("thread %d line %d ..........................................", (int)(long)arg, i);
+	return NULL;
+}
+
+static void log_concurrent(void)
+{
+	// The worker, diagnostics and the log server can all append at once;
+	// rotation must stay consistent (sizes bounded, no lost file).
+	pthread_t t[4];
+	for (long i = 0; i < 4; i++) pthread_create(&t[i], NULL, log_writer, (void *)i);
+	for (int i = 0; i < 4; i++) pthread_join(t[i], NULL);
+	long cur = file_size(NETLOG_FILE), old = file_size(NETLOG_FILE_OLD);
+	CHECK(cur > 0 && cur <= NETLOG_FILE_MAX + 200);
+	CHECK(old > NETLOG_FILE_MAX && old <= NETLOG_FILE_MAX + 200);
+}
+
 int main(void)
 {
 	// Everything the code writes goes under a fresh scratch directory.
@@ -518,5 +538,6 @@ int main(void)
 	RUN(http_complete_and_cut); RUN(http_bad_framing); RUN(http_size_caps); RUN(http_stalls);
 	RUN(http_request_line_guard); RUN(soap_retries); RUN(untrusted_numbers); RUN(browse_entry_cap);
 	RUN(album_art); RUN(history_cap); RUN(log_redaction); RUN(log_rotation);
+	RUN(log_concurrent);
 	TEST_SUMMARY("net (fake speaker)");
 }

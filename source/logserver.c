@@ -34,8 +34,13 @@
 #define SLICE_MS 200
 
 static Thread thread;
-static volatile bool running;
-static volatile int hits;
+// Shared between the UI thread and the server thread: always accessed
+// through these atomics, never directly.
+static bool running_flag;
+static int hits_count;
+static bool running_now(void) { return __atomic_load_n(&running_flag, __ATOMIC_ACQUIRE); }
+static void set_running(bool v) { __atomic_store_n(&running_flag, v, __ATOMIC_RELEASE); }
+static void count_hit(void) { __atomic_fetch_add(&hits_count, 1, __ATOMIC_RELAXED); }
 
 static bool would_block(int e) { return e == EAGAIN || e == EWOULDBLOCK || e == EINTR; }
 
@@ -46,7 +51,7 @@ static bool send_all(int fd, const char *p, size_t n)
 {
 	u64 last = osGetTime();
 	while (n > 0) {
-		if (!running || osGetTime() - last > STALL_MS) return false;
+		if (!running_now() || osGetTime() - last > STALL_MS) return false;
 		errno = 0;
 		ssize_t s = send(fd, p, n, 0);
 		if (s > 0) { p += s; n -= (size_t)s; last = osGetTime(); continue; }
@@ -97,7 +102,7 @@ static int recv_until(int c, char *buf, int cap, u64 deadline)
 {
 	for (;;) {
 		u64 now = osGetTime();
-		if (!running || now >= deadline) return -1;
+		if (!running_now() || now >= deadline) return -1;
 		int left = (int)(deadline - now);
 		struct pollfd p = { .fd = c, .events = POLLIN };
 		if (poll(&p, 1, left > SLICE_MS ? SLICE_MS : left) <= 0) continue;
@@ -295,7 +300,7 @@ static void receive_upload(int c, const char *dest, long len, const char *early,
 	// EAGAIN, empty polls), so only give up after 15 s with no progress.
 	u64 last_progress = osGetTime();
 	int last_rc = 0, last_errno = 0;
-	while (got < len && running && !write_failed && osGetTime() - last_progress < 15000) {
+	while (got < len && running_now() && !write_failed && osGetTime() - last_progress < 15000) {
 		int want = len - got < (long)sizeof buf ? (int)(len - got) : (int)sizeof buf;
 		struct pollfd p = { .fd = c, .events = POLLIN };
 		if (poll(&p, 1, SLICE_MS) <= 0) continue;
@@ -418,14 +423,14 @@ static void serve(int c)
 	if (query) *query++ = 0;
 
 #ifdef SONNIS_DEV
-	if (serve_dev(c, method, path, query, req, head_len, used)) { hits++; return; }
+	if (serve_dev(c, method, path, query, req, head_len, used)) { count_hit(); return; }
 #else
 	(void)query;
 	// Release builds never write to the SD card from the network and never
 	// hand out crash dumps: that code is not compiled in at all.
 	if (!strcmp(method, "PUT") || !strncmp(path, "/dump", 5)) {
 		respond_text(c, "404 Not Found", "not available in this build\n");
-		hits++;
+		count_hit();
 		return;
 	}
 #endif
@@ -436,14 +441,14 @@ static void serve(int c)
 	char *body = read_tail(LOG_PATH, MAX_SEND, &size);
 	if (body) { respond(c, "200 OK", "text/plain; charset=utf-8", body, size); free(body); }
 	else respond_text(c, "200 OK", "(log is empty)\n");
-	hits++;
+	count_hit();
 }
 
 static void thread_main(void *arg)
 {
 	(void)arg;
 	int s = socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
-	if (s < 0) { running = false; return; }
+	if (s < 0) { set_running(false); return; }
 	// Lets the screen be reopened at once even while connections from the
 	// last session are still closing (best effort: the result is ignored).
 	int one = 1;
@@ -452,12 +457,12 @@ static void thread_main(void *arg)
 	// Backlog 1: requests are served strictly one at a time.
 	if (bind(s, (struct sockaddr *)&a, sizeof a) < 0 || listen(s, 1) < 0) {
 		close(s);
-		running = false;
+		set_running(false);
 		return;
 	}
 	fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK);
 
-	while (running) {
+	while (running_now()) {
 		struct pollfd p = { .fd = s, .events = POLLIN };
 		if (poll(&p, 1, SLICE_MS) <= 0) continue; // wake regularly to notice stop
 		int c = accept(s, NULL, NULL);
@@ -472,7 +477,7 @@ static void thread_main(void *arg)
 
 void logserver_start(void)
 {
-	if (running) return;
+	if (running_now()) return;
 	if (thread) {
 		// A previous stop timed out. Only reuse the slot once that thread
 		// has really finished; until then log sharing stays off.
@@ -483,17 +488,17 @@ void logserver_start(void)
 #ifdef SONNIS_DEV
 	dev_disarm(); // every session starts with the dev endpoints off
 #endif
-	running = true;
+	set_running(true);
 	s32 prio = 0x30;
 	svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
 	thread = threadCreate(thread_main, NULL, 32 * 1024, prio + 1, -1, false);
-	if (!thread) running = false;
+	if (!thread) set_running(false);
 }
 
 void logserver_stop(void)
 {
 	if (!thread) return;
-	running = false;
+	set_running(false);
 #ifdef SONNIS_DEV
 	dev_disarm(); // the token dies with the screen
 #endif
@@ -506,5 +511,5 @@ void logserver_stop(void)
 	thread = NULL;
 }
 
-bool logserver_running(void) { return running; }
-int logserver_hits(void) { return hits; }
+bool logserver_running(void) { return running_now(); }
+int logserver_hits(void) { return __atomic_load_n(&hits_count, __ATOMIC_RELAXED); }

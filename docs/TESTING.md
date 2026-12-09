@@ -24,6 +24,7 @@ Other targets, run from `tests/`:
 | `make` | Same as `make test` from the top level |
 | `make CC=clang` | Same, with clang |
 | `make SAN=` | Without sanitizers (faster, or for a debugger) |
+| `make clean; make SAN=-fsanitize=thread run` | Under ThreadSanitizer (the log server, log file and fake-speaker tests use threads) |
 | `make fuzz` | The parser fuzz loops 20 times longer, from a random seed |
 | `make fuzz FUZZ_SEED=1234` | Replay a fuzz run that failed |
 | `make fuzz FUZZ_SCALE=200` | An even longer fuzz run |
@@ -31,7 +32,8 @@ Other targets, run from `tests/`:
 | `make clean` | Remove `tests/build/` |
 
 CI runs `make test` with gcc and with clang on every push and pull request,
-plus one `make fuzz` run (see `.github/workflows/build.yml`).
+plus one ThreadSanitizer run and one `make fuzz` run (see
+`.github/workflows/build.yml`).
 
 ## What the tests cover
 
