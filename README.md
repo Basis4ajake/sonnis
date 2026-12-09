@@ -120,7 +120,7 @@ docker run --rm -u $(id -u):$(id -g) -v "$PWD":/src -w /src devkitpro/devkitarm 
 
 The output is `sonnis.3dsx` (with an embedded SMDH icon/title). `make clean` removes build files.
 
-**Dev builds.** `make DEV=1` builds `sonnis-dev.3dsx` (version `1.0.0-dev`, in
+**Dev builds.** `make DEV=1` builds `sonnis-dev.3dsx` (version `1.0.1-dev`, in
 `build-dev/`). It adds Wi-Fi uploads (`PUT /install`)
 and Luma crash-dump downloads (`/dumps`) to the Network log screen's web server.
 These have no authentication, so anyone on the same Wi-Fi could replace the app
@@ -178,7 +178,7 @@ color.accent = #FF8800
     floor.
   - **Ozzy / Black Sabbath:** a Halloween storm with lightning on both
     screens, bats, a graveyard and jack-o'-lanterns.
-- **Party mode:** in Settings, press **"Sonnis 1.0.0" seven times** to reveal a
+- **Party mode:** in Settings, press **"Sonnis <version>" seven times** to reveal a
   hidden row that forces any effect on every song, or turns song effects off.
 - **Vocabulary → Prince of Darkness:** explicit, Ozzy-flavoured wording
   throughout. Every room becomes "Fucking …" or "Bloody …".
