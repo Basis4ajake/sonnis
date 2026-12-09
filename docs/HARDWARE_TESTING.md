@@ -44,6 +44,8 @@ step; "works" or "doesn't" is fine, details help.
 
 - [ ] Console model, system version, Luma3DS version.
 - [ ] Sonnis version (Settings, the "Sonnis" row) and `.3dsx` or `.cia`.
+- [ ] `.cia` only: installing it over an earlier `.cia` replaces that copy
+      (one Sonnis icon on the Home Menu, settings kept).
 - [ ] Wi-Fi: router or mesh brand if you know it; is the console on the same
       network as the speakers?
 - [ ] Number of Sonos rooms (no names needed).

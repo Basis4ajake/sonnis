@@ -109,7 +109,7 @@ by one thread and polled by the other.
 - **Release isolation check** (`build.yml:34-43`) greps `sonnis.3dsx` for
   `luma/dumps`, `/install` and `sonnis/sounds`. It does not look at the CIA
   or the ZIP (C2). The CIA cannot be checked with a plain grep at all: the RSF
-  sets `EnableCompress: true` (`meta/sonnis.rsf:19`), so the code section is
+  sets `EnableCompress: true` (`meta/sonnis.rsf`), so the code section is
   LZ-compressed and strings are not reliably visible.
 - **CodeQL** runs `security-extended` on the release and dev+sound builds,
   pinned to a commit (`codeql.yml:29`, `:42`).
@@ -410,7 +410,7 @@ never displayed, spoken or logged unless the user turns the setting on.
 | `meta/banner.wav` | Synthesised by the same script (two sine tones). No third-party recording. |
 | Sound bites | **No audio clips are in the repository or in any commit.** The feature loads user-supplied WAV files and is off by default. Recordings of a real performer's voice would be copyrighted and must never be added. |
 | Names and trademarks | "Sonos" is a trademark of Sonos, Inc.; "Nintendo 2DS/3DS" of Nintendo. The README carries a non-affiliation statement for Sonos; none for Nintendo. Artist and band names are used to select an animation and in feature names. Using a living or deceased performer's name and nickname as a *feature name* is a publicity-rights question the owner should decide on; this audit does not assert that it is cleared. |
-| CIA format | The RSF derives from another homebrew project's template and is credited in the file. The CIA is built with public test keys and no encryption, as is standard for homebrew. |
+| CIA format | At the time of the audit the RSF derived from another homebrew project's template and credited it. It has since been rewritten from makerom's own (MIT) documentation, with the same title ID. The CIA is built with public test keys and no encryption, as is standard for homebrew. |
 
 ## 12. Documentation issues
 
@@ -510,8 +510,8 @@ in the commit. Nothing here was re-tested on a console; see "Still open".
   log-server and HTTP changes in particular need a run on a 2DS before a
   release (`docs/HARDWARE_TESTING.md`).
 - **Owner decisions** listed in `THIRD_PARTY_NOTICES.md`: provenance of
-  `icon.png`, reuse of the GPL-3.0 project's RSF template, real performer
-  names in feature names, and whether to ship newlib's licence notices.
+  `icon.png`, real performer names in feature names, and whether to ship
+  newlib's licence notices.
 - **CI not yet run** with the new workflow; the first push will show
   whether the host-test jobs run as written on GitHub's runners.
 - Build provenance attestations and reproducible-build checks (see
