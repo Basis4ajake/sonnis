@@ -44,6 +44,18 @@ static void count_hit(void) { __atomic_fetch_add(&hits_count, 1, __ATOMIC_RELAXE
 
 static bool would_block(int e) { return e == EAGAIN || e == EWOULDBLOCK || e == EINTR; }
 
+// poll() on one socket for at most ms. Returns > 0 when it is ready, 0 when
+// nothing happened (timeout or an interrupted wait), and -1 when poll itself
+// failed: callers must then give up or sleep, never loop straight back into
+// poll, or a persistent failure would spin this thread at full speed.
+static int poll_one(struct pollfd *p, int ms)
+{
+	errno = 0;
+	int r = poll(p, 1, ms);
+	if (r < 0 && errno == EINTR) return 0;
+	return r < 0 ? -1 : r;
+}
+
 // Sends everything or gives up; never blocks longer than STALL_MS without
 // progress. The socket is non-blocking: a full send buffer shows up as
 // EAGAIN, which is retried after a short nap rather than waited on.
@@ -105,7 +117,9 @@ static int recv_until(int c, char *buf, int cap, u64 deadline)
 		if (!running_now() || now >= deadline) return -1;
 		int left = (int)(deadline - now);
 		struct pollfd p = { .fd = c, .events = POLLIN };
-		if (poll(&p, 1, left > SLICE_MS ? SLICE_MS : left) <= 0) continue;
+		int pr = poll_one(&p, left > SLICE_MS ? SLICE_MS : left);
+		if (pr < 0) return -1;
+		if (pr == 0) continue;
 		errno = 0;
 		int n = recv(c, buf, (size_t)cap, 0);
 		if (n >= 0) return n;
@@ -303,7 +317,9 @@ static void receive_upload(int c, const char *dest, long len, const char *early,
 	while (got < len && running_now() && !write_failed && osGetTime() - last_progress < 15000) {
 		int want = len - got < (long)sizeof buf ? (int)(len - got) : (int)sizeof buf;
 		struct pollfd p = { .fd = c, .events = POLLIN };
-		if (poll(&p, 1, SLICE_MS) <= 0) continue;
+		int pr = poll_one(&p, SLICE_MS);
+		if (pr < 0) { last_rc = -1; last_errno = errno; break; }
+		if (pr == 0) continue;
 		errno = 0;
 		int n = recv(c, buf, (size_t)want, 0);
 		if (n == 0) { last_rc = 0; break; } // sender closed early
@@ -464,7 +480,9 @@ static void thread_main(void *arg)
 
 	while (running_now()) {
 		struct pollfd p = { .fd = s, .events = POLLIN };
-		if (poll(&p, 1, SLICE_MS) <= 0) continue; // wake regularly to notice stop
+		int pr = poll_one(&p, SLICE_MS); // wake regularly to notice stop
+		if (pr < 0) svcSleepThread(SLICE_MS * 1000000LL); // don't spin on a failing poll
+		if (pr <= 0) continue;
 		int c = accept(s, NULL, NULL);
 		if (c < 0) continue;
 		// Non-blocking, so no send or recv can pin this thread (see send_all).

@@ -13,7 +13,9 @@
 
 #include <3ds.h>
 #include <arpa/inet.h>
+#include <dlfcn.h>
 #include <errno.h>
+#include <pthread.h>
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <poll.h>
@@ -23,6 +25,43 @@
 
 #include "logserver.h"
 #include "netlog.h"
+
+// poll() wrapper: while poll_fail is set, every call from a thread other than
+// the test's own (i.e. the server) fails with ENOMEM and is counted. Defined
+// here, it takes the place of the C library's poll() for the whole program.
+static bool poll_fail;          // __atomic builtins only
+static int server_polls;        // same
+static pthread_t test_thread;
+
+int poll(struct pollfd *fds, nfds_t n, int ms)
+{
+	static int (*real)(struct pollfd *, nfds_t, int);
+	if (!real) real = (int (*)(struct pollfd *, nfds_t, int))dlsym(RTLD_NEXT, "poll");
+	if (__atomic_load_n(&poll_fail, __ATOMIC_SEQ_CST) && !pthread_equal(pthread_self(), test_thread)) {
+		__atomic_add_fetch(&server_polls, 1, __ATOMIC_SEQ_CST);
+		errno = ENOMEM;
+		return -1;
+	}
+	return real(fds, n, ms);
+}
+
+// glibc's _FORTIFY_SOURCE turns poll() calls into this; route them the same way.
+int __poll_chk(struct pollfd *fds, nfds_t n, int ms, size_t fdslen);
+int __poll_chk(struct pollfd *fds, nfds_t n, int ms, size_t fdslen)
+{
+	if (fdslen / sizeof *fds < n) abort();
+	return poll(fds, n, ms);
+}
+
+// Fails the server's poll() for `ms` and returns how often it was called.
+static int failing_polls_for(int ms)
+{
+	__atomic_store_n(&server_polls, 0, __ATOMIC_SEQ_CST);
+	__atomic_store_n(&poll_fail, true, __ATOMIC_SEQ_CST);
+	svcSleepThread((s64)ms * 1000000LL);
+	__atomic_store_n(&poll_fail, false, __ATOMIC_SEQ_CST);
+	return __atomic_load_n(&server_polls, __ATOMIC_SEQ_CST);
+}
 
 static int dial(void)
 {
@@ -176,6 +215,24 @@ static void stop_while_held(void)
 	CHECK(osGetTime() - t0 < 1000);
 	close(fd);
 	logserver_start();
+}
+
+// A failing poll() must not spin the server thread: per-connection waits give
+// up, the accept loop sleeps a slice between tries. (Spinning made millions
+// of calls a second.)
+static void poll_failure_no_spin(void)
+{
+	// Accept loop.
+	CHECK(failing_polls_for(1000) < 30);
+	CHECK(status_is(ask("GET / HTTP/1.1\r\n\r\n", 0), "200"));
+
+	// Waiting for a request head on a connection.
+	int fd = dial(); // connects, sends nothing yet
+	svcSleepThread(300 * 1000000LL);
+	CHECK(failing_polls_for(1000) < 30);
+	read_all(fd, 500, NULL); // the server dropped it
+	close(fd);
+	CHECK(status_is(ask("GET / HTTP/1.1\r\n\r\n", 0), "200"));
 }
 
 // stop reports whether the thread really finished, so main() only shuts the
@@ -383,6 +440,7 @@ static void dev_token_fallback(void)
 
 int main(void)
 {
+	test_thread = pthread_self();
 	char dir[] = "build/logsrv-XXXXXX";
 	if (!mkdtemp(dir) || chdir(dir)) { perror("scratch dir"); return 2; }
 	mkdir("sdmc:", 0700);
@@ -396,7 +454,7 @@ int main(void)
 	RUN(dev_off_until_armed); RUN(dev_upload); RUN(dev_upload_framing); RUN(dev_dumps);
 	RUN(dev_lockout); RUN(dev_token_fallback);
 #endif
-	RUN(hostile_clients); RUN(stop_while_held); RUN(stop_reports_join);
+	RUN(hostile_clients); RUN(stop_while_held); RUN(stop_reports_join); RUN(poll_failure_no_spin);
 	logserver_stop();
 #ifdef SONNIS_DEV
 	TEST_SUMMARY("logserver (dev)");
