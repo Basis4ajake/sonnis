@@ -43,14 +43,20 @@ int http_eof_result(size_t len, size_t header_len, long content_len);
 // at Transfer-Encoding lines, ignoring case.
 bool http_is_chunked(const char *headers);
 
-// Decodes a chunked body in place. Returns the decoded length or -1.
-// body[len] must be a NUL; the result is NUL-terminated too.
-long http_dechunk(char *body, size_t len);
+// Decodes a chunked body in place. Returns the decoded length or -1 (a size
+// line that never ends or has no hex digits). body[len] must be a NUL; the
+// result is NUL-terminated too. If complete is not NULL it is set to true
+// only when the terminating 0-size chunk was seen; a body that stops early
+// (missing final chunk, or a chunk cut short) decodes what is there and sets
+// it to false.
+long http_dechunk(char *body, size_t len, bool *complete);
 
 // Turns a complete raw response (buf[len] == 0) into its body, in place:
 // checks the status line, strips the headers and decodes chunking.
 // Returns HTTP_OK (2xx), HTTP_ERR_STATUS (any other status; the body is still
-// delivered so a UPnP fault can be read) or HTTP_ERR_PROTO.
+// delivered so a UPnP fault can be read), HTTP_ERR_IO (a chunked body that
+// stops before its final 0-size chunk, i.e. the connection dropped; *body_len
+// is 0) or HTTP_ERR_PROTO.
 int http_finish_response(char *buf, size_t len, int *status, size_t *body_len);
 
 // Splits "http://host:port/path" into its parts. https is rejected because the

@@ -254,7 +254,8 @@ int http_request(const char *ip, int port, const char *method, const char *path,
 	// Status line, headers, chunking: all in http_parse.c.
 	size_t blen = 0;
 	rc = http_finish_response(buf, len, &resp->status, &blen);
-	if (rc == HTTP_ERR_PROTO) { free(buf); resp->status = 0; return rc; }
+	if (rc == HTTP_ERR_IO) netlog("%s CUT-SHORT %s got=%u", ip, logpath, (unsigned)len);
+	if (rc == HTTP_ERR_PROTO || rc == HTTP_ERR_IO) { free(buf); resp->status = 0; return rc; }
 	resp->body = buf;
 	resp->len = blen;
 	return rc;

@@ -98,27 +98,34 @@ static int hex_val(char c)
 	return -1;
 }
 
-long http_dechunk(char *body, size_t len)
+long http_dechunk(char *body, size_t len, bool *complete)
 {
 	char *r = body, *w = body, *end = body + len;
+	bool done = false;
 	while (r < end) {
 		char *eol = strstr(r, "\r\n");
 		if (!eol) return -1;
 		// Plain hex digits only (no sign, blanks or "0x"); saturate rather
-		// than overflow. A line with no digits counts as the final chunk.
+		// than overflow. A size line with no digits is malformed.
+		if (hex_val(*r) < 0) return -1;
 		size_t n = 0;
 		for (const char *d = r; hex_val(*d) >= 0; d++)
 			n = n > (SIZE_MAX >> 4) ? SIZE_MAX : (n << 4) | (size_t)hex_val(*d);
 		r = eol + 2;
-		if (n == 0) break;
+		if (n == 0) { done = true; break; } // trailers, if any, are ignored
 		// Compare lengths, not pointers: a huge (hostile) chunk size would wrap
 		// r + n past the 32-bit address space and slip under the check.
-		if (n > (size_t)(end - r)) n = (size_t)(end - r); // tolerate truncation
+		if (n > (size_t)(end - r)) { // cut short: keep what is there
+			memmove(w, r, (size_t)(end - r));
+			w += end - r;
+			break;
+		}
 		memmove(w, r, n);
 		w += n; r += n;
 		if (end - r >= 2 && r[0] == '\r') r += 2;
 	}
 	*w = 0;
+	if (complete) *complete = done;
 	return (long)(w - body);
 }
 
@@ -142,9 +149,13 @@ int http_finish_response(char *buf, size_t len, int *status, size_t *body_len)
 	memmove(buf, bstart, blen);
 	buf[blen] = 0;
 	if (chunked) {
-		long d = http_dechunk(buf, blen);
+		bool complete = false;
+		long d = http_dechunk(buf, blen, &complete);
 		if (d < 0) return HTTP_ERR_PROTO;
 		blen = (size_t)d;
+		// No terminating 0-size chunk (or a chunk cut short): the connection
+		// dropped mid-reply. Report it as such so it can be retried.
+		if (!complete) { buf[0] = 0; return HTTP_ERR_IO; }
 	}
 	*body_len = blen;
 	return (*status >= 200 && *status < 300) ? HTTP_OK : HTTP_ERR_STATUS;

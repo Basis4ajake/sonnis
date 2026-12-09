@@ -68,30 +68,40 @@ static void chunked_detection(void)
 	CHECK(!http_is_chunked("HTTP/1.1 200 OK"));
 }
 
-static void dechunk_case(const char *in, long want_len, const char *want)
+static void dechunk_case(const char *in, long want_len, const char *want, bool want_complete)
 {
 	char *b = t_dup(in, strlen(in));
-	long n = http_dechunk(b, strlen(in));
+	bool complete = !want_complete;
+	long n = http_dechunk(b, strlen(in), &complete);
 	CHECK_INT(n, want_len);
 	if (n >= 0 && want) { CHECK(memcmp(b, want, (size_t)n) == 0); CHECK(b[n] == 0); }
+	if (n >= 0) CHECK(complete == want_complete);
 	free(b);
 }
 
 static void dechunk_cases(void)
 {
-	dechunk_case("5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n", 11, "hello world");
-	dechunk_case("A\r\n0123456789\r\n0\r\n\r\n", 10, "0123456789");
-	dechunk_case("a;ext=1\r\n0123456789\r\n0\r\n\r\n", 10, "0123456789"); // chunk extension ignored
-	dechunk_case("0\r\n\r\n", 0, "");
-	dechunk_case("", 0, "");
-	dechunk_case("5\r\nhel", 3, "hel");                       // truncated data: keep what is there
-	dechunk_case("5", -1, NULL);                              // size line never ends
-	dechunk_case("5\r\nhello", 5, "hello");                   // no trailing CRLF
+	dechunk_case("5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n", 11, "hello world", true);
+	dechunk_case("A\r\n0123456789\r\n0\r\n\r\n", 10, "0123456789", true);
+	dechunk_case("a;ext=1\r\n0123456789\r\n0\r\n\r\n", 10, "0123456789", true); // chunk extension ignored
+	dechunk_case("0\r\n\r\n", 0, "", true);
+	dechunk_case("3\r\nabc\r\n0\r\nX-Trailer: 1\r\n\r\n", 3, "abc", true); // trailers ignored
+	dechunk_case("3\r\nabc\r\n0\r\n", 3, "abc", true);   // final chunk seen, blank line lost
+	// Cut short (the connection dropped): decode what is there, not complete.
+	dechunk_case("", 0, "", false);
+	dechunk_case("5\r\nhel", 3, "hel", false);               // mid-chunk
+	dechunk_case("5\r\nhello", 5, "hello", false);           // no trailing CRLF, no final chunk
+	dechunk_case("5\r\nhello\r\n", 5, "hello", false);     // final chunk missing
+	dechunk_case("5", -1, NULL, false);                       // size line never ends
 	// Hostile sizes: huge, overflowing, or sign/prefix junk. Never past the end.
-	dechunk_case("FFFFFFFF\r\nabc", 3, "abc");
-	dechunk_case("FFFFFFFFFFFFFFFFFFFFFFFF\r\nabc", 3, "abc");
-	dechunk_case("-5\r\nabc", 0, "");                         // no digits: treated as the last chunk
-	dechunk_case("0x5\r\nabcde", 0, "");
+	dechunk_case("FFFFFFFF\r\nabc", 3, "abc", false);
+	dechunk_case("FFFFFFFFFFFFFFFFFFFFFFFF\r\nabc", 3, "abc", false);
+	dechunk_case("-5\r\nabc", -1, NULL, false);              // no digits: malformed
+	dechunk_case("\r\nabc", -1, NULL, false);
+	dechunk_case("0x5\r\nabcde", 0, "", true);               // reads as "0": the last chunk
+	// complete may be NULL.
+	char nb[] = "3\r\nabc\r\n0\r\n\r\n";
+	CHECK_INT(http_dechunk(nb, strlen(nb), NULL), 3);
 }
 
 static int finish(const char *raw, int *status, char **body, size_t *blen)
@@ -114,6 +124,19 @@ static void finish_cases(void)
 	CHECK_INT(finish("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n\r\n", &st, &b, &n), HTTP_OK);
 	CHECK_INT(n, 3); CHECK_STR(b, "abc"); free(b);
 	CHECK_INT(finish("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3", &st, &b, &n), HTTP_ERR_PROTO); free(b);
+	// Chunked reply cut off by a closed connection: a dropped reply, not a
+	// complete one, so the caller's retry policy applies.
+	CHECK_INT(finish("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n20\r\n<a>partial", &st, &b, &n), HTTP_ERR_IO);
+	CHECK_INT(n, 0); CHECK_STR(b, ""); free(b);
+	CHECK_INT(finish("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n", &st, &b, &n), HTTP_ERR_IO);
+	CHECK_INT(n, 0); free(b);
+	CHECK_INT(finish("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n", &st, &b, &n), HTTP_ERR_IO);
+	CHECK_INT(n, 0); free(b);
+	CHECK_INT(finish("HTTP/1.1 500 Error\r\nTransfer-Encoding: chunked\r\n\r\n5\r\n<err", &st, &b, &n), HTTP_ERR_IO);
+	free(b);
+	// Complete, with a trailer.
+	CHECK_INT(finish("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\nX-T: 1\r\n\r\n", &st, &b, &n), HTTP_OK);
+	CHECK_INT(n, 3); CHECK_STR(b, "abc"); free(b);
 	// Not a response.
 	static const char *bad[] = {
 		"", "HTTP/1.1", "HTTP/1.1 200", "HTTP/1.1 200 OK", "HTTP/1.1 200 OK\r\n",
@@ -256,8 +279,9 @@ static void fuzz(void)
 			}
 			int st; size_t n;
 			int rc = http_finish_response(b, cut, &st, &n);
-			CHECK(rc == HTTP_OK || rc == HTTP_ERR_STATUS || rc == HTTP_ERR_PROTO);
+			CHECK(rc == HTTP_OK || rc == HTTP_ERR_STATUS || rc == HTTP_ERR_PROTO || rc == HTTP_ERR_IO);
 			CHECK(n <= cut);
+			if (rc == HTTP_ERR_IO) CHECK_INT(n, 0);
 			if (rc != HTTP_ERR_PROTO) { CHECK(b[n] == 0); soap_fault_code(b); }
 			free(b);
 		}
@@ -283,7 +307,8 @@ static void fuzz(void)
 		char *c = malloc(m + 1);
 		for (size_t i = 0; i < m; i++) c[i] = NASTY[t_rand() % (sizeof NASTY - 2)]; // no NUL
 		c[m] = 0;
-		long d = http_dechunk(c, m);
+		bool done = false;
+		long d = http_dechunk(c, m, &done);
 		CHECK(d >= -1 && d <= (long)m);
 		if (d >= 0) CHECK(c[d] == 0);
 		free(c);

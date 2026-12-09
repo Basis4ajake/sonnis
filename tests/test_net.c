@@ -170,6 +170,13 @@ static void http_complete_and_cut(void)
 	http_response_free(&r);
 	fake_stop();
 
+	// Chunked reply that stops mid-chunk.
+	fake_one("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n20\r\n<a>partial");
+	CHECK_INT(get("/x", &r, 4096, 2000), HTTP_ERR_IO);
+	CHECK(r.body == NULL);
+	http_response_free(&r);
+	fake_stop();
+
 	// No length: read to close is still fine.
 	fake_one("HTTP/1.1 200 OK\r\n\r\nuntil close");
 	CHECK_INT(get("/x", &r, 4096, 2000), HTTP_OK);
@@ -293,6 +300,24 @@ static void soap_retries(void)
 	fake_start(cut_then_ok, 2);
 	CHECK_INT(sonos_play(IP), HTTP_OK);
 	CHECK_INT(conns(), 2);
+	fake_stop();
+
+	// Same for a chunked reply cut off before its final 0-size chunk.
+	script_t chunk_cut_then_ok[2] = {
+		{ .data = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n20\r\n<s:Env" },
+		{ .data = soap_ok("<u:PlayResponse/>") } };
+	fake_start(chunk_cut_then_ok, 2);
+	CHECK_INT(sonos_play(IP), HTTP_OK);
+	CHECK_INT(conns(), 2);
+	fake_stop();
+
+	// ...but not for Next, which must not be repeated.
+	script_t chunk_cut[1] = {
+		{ .data = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n" } };
+	fake_start(chunk_cut, 1);
+	CHECK_INT(sonos_next(IP), HTTP_ERR_IO);
+	svcSleepThread(300 * 1000000LL);
+	CHECK_INT(conns(), 1);
 	fake_stop();
 
 	// Reply lost on Next: repeating it would skip two tracks. Not retried.
