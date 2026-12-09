@@ -22,7 +22,7 @@ S        = ../source
 export ASAN_OPTIONS  = abort_on_error=1:detect_leaks=1
 export UBSAN_OPTIONS = print_stacktrace=1:halt_on_error=1
 
-TESTS = xml http topology net logserver_release logserver_dev
+TESTS = xml http topology ozzy net logserver_release logserver_dev
 
 .PHONY: all clean run language fuzz release-tool
 all: run language release-tool
@@ -34,7 +34,7 @@ run: $(addprefix $(B)/test_,$(TESTS))
 # Longer randomized run of the pure parser tests. The seed is printed so a
 # failure can be replayed with: make fuzz FUZZ_SEED=<seed>
 FUZZ_SCALE ?= 20
-fuzz: $(B)/test_xml $(B)/test_http $(B)/test_topology
+fuzz: $(B)/test_xml $(B)/test_http $(B)/test_topology $(B)/test_ozzy
 	@seed="$(FUZZ_SEED)"; [ -n "$$seed" ] || seed=$$(od -An -N4 -tu4 /dev/urandom | tr -d ' '); \
 	echo "fuzz seed $$seed"; \
 	set -e; for t in $^; do FUZZ_SEED=$$seed FUZZ_SCALE=$(FUZZ_SCALE) ./$$t; done
@@ -61,6 +61,10 @@ $(B)/test_http: test_http.c $(S)/http_parse.c $(S)/xml_util.c test.h | $(B)
 
 $(B)/test_topology: test_topology.c $(S)/sonos_topology.c $(S)/http_parse.c $(S)/xml_util.c test.h | $(B)
 	$(COMPILE) -o $@ test_topology.c $(S)/sonos_topology.c $(S)/http_parse.c $(S)/xml_util.c $(LDLIBS)
+
+# ozzy.c is #included by the test (to walk its private table).
+$(B)/test_ozzy: test_ozzy.c $(S)/ozzy.c test.h | $(B)
+	$(COMPILE) -o $@ test_ozzy.c $(LDLIBS)
 
 # The client code itself, against a fake speaker on 127.0.0.1:1400. shim/
 # stands in for libctru.
