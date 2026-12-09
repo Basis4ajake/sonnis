@@ -91,7 +91,8 @@ holds network events. Review them before sharing them in a bug report.
 - The CIA tools (makerom, bannertool) are built from source at reviewed,
   hash-checked commits (`tools/get_ctr_tools.sh`).
 - The only vendored library is `stb_image` (JPEG and PNG decoders only,
-  inputs capped at 2 MB and 4096 pixels per side).
+  inputs capped at 2 MB, 4096 pixels per side and 2048 x 2048 pixels in
+  total, checked from the image header before decoding).
 - Workflows run with a read-only token; only the tag-triggered job that
   creates a *draft* release can write, and releases carry SHA-256 checksums.
   See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for licences.

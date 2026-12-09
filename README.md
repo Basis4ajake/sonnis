@@ -230,7 +230,8 @@ play-mode changes for them.
 - Art from the speaker's own `/getaa` proxy (local library, most services)
   works.
 - Art hosted on **https** URLs can't be fetched (no TLS), and very large
-  images (over 4096 pixels on a side, or over 2 MB) are skipped. You'll see
+  images (over 2048 x 2048 pixels in total, over 4096 on a side, or over
+  2 MB) are skipped. You'll see
   the placeholder note icon.
 - To save bandwidth, turn art off in Settings.
 

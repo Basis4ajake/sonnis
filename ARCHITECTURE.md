@@ -232,8 +232,8 @@ service needs Sonos's cloud.
 
 The worker downloads `/getaa?...` (relative to the speaker) or a plain-HTTP
 URL. stb_image decodes it (JPEG/PNG only), then a box filter resizes it to
-256×256 RGBA and bumps `art_gen`. Images larger than 4096 pixels on either
-side are refused before decoding, and replies are capped at 2 MB. The UI notices the new generation and
+256×256 RGBA and bumps `art_gen`. Images larger than 2048 x 2048 pixels in
+total, or 4096 on either side, are refused before decoding, and replies are capped at 2 MB. The UI notices the new generation and
 copies the pixels into a GPU texture. GPU textures use 8×8 tiles with Morton
 (Z-order) inside each tile, so the copy swizzles the pixels into that layout.
 HTTPS art can't be fetched (no TLS) and shows a placeholder.
