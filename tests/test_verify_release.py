@@ -47,7 +47,7 @@ def threedsx(body, title="Sonnis"):
 GOOD = threedsx(b"...not available in this build...Sonnis/1.2.3 (Nintendo 3DS)...")
 
 
-def cia(code, title="Sonnis"):
+def cia(code, title="Sonnis", count=1, extra=b""):
     """A minimal unencrypted, uncompressed-.code CIA (one content, an NCCH)."""
     icon = smdh(title)
     files = [(".code", code), ("icon", icon)]
@@ -65,14 +65,14 @@ def cia(code, title="Sonnis"):
     tmd = bytearray(4 + 0x13C + 0xC4 + 64 * 0x24 + 0x30)
     struct.pack_into(">I", tmd, 0, 0x10004)
     body_off = 4 + 0x13C
-    struct.pack_into(">H", tmd, body_off + 0x9E, 1)
+    struct.pack_into(">H", tmd, body_off + 0x9E, count)
     chunk = body_off + 0xC4 + 64 * 0x24
     struct.pack_into(">HQ", tmd, chunk + 6, 0, len(ncch))
     head = bytearray(0x2040)
-    struct.pack_into("<IHHIIIIQ", head, 0, 0x2020, 0, 0, 0, 0, len(tmd), 0, len(ncch))
+    struct.pack_into("<IHHIIIIQ", head, 0, 0x2020, 0, 0, 0, 0, len(tmd), 0, len(ncch) + len(extra))
     tmd_off = 0x2040
     pad = b"\0" * (-(tmd_off + len(tmd)) % 64)
-    return bytes(head) + bytes(tmd) + pad + ncch
+    return bytes(head) + bytes(tmd) + pad + ncch + extra
 
 
 def zipped(files):
@@ -130,6 +130,9 @@ def main():
             check(problems("a.cia", cia(rel + b" " + m)) != [], "cia with marker %r is caught" % m)
         check(problems("a.cia", cia(rel, "Sonnis (dev)")) != [], "cia with dev title is caught")
         check(problems("a.cia", cia(rel), version="9.9.9") != [], "cia with wrong version is caught")
+        # Only content 0 is scanned, so a second content must not slip through.
+        check(problems("a.cia", cia(rel, count=2, extra=b"luma/dumps")) != [], "cia with two contents is rejected")
+        check(problems("a.cia", cia(rel, extra=b"luma/dumps")) != [], "cia with unscanned trailing content is rejected")
         # Encrypted and unknown-compression zip entries fail cleanly.
         raw = bytearray(zipped(ok))
         for sig, off in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):

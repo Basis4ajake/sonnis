@@ -224,13 +224,16 @@ def parse_cia(data):
         raise Bad("unknown TMD signature type 0x%x" % sig)
     body = tmd_off + 4 + sig_len
     count = struct.unpack_from(">H", data, body + 0x9E)[0]
-    if count < 1:
-        raise Bad("CIA has no content")
+    if count != 1:
+        # Only content 0 is scanned, so any other content would go unchecked.
+        raise Bad("CIA has %d contents; expected exactly 1" % count)
     chunk = body + 0xC4 + 64 * 0x24
     ctype = struct.unpack_from(">H", data, chunk + 6)[0]
     csize = struct.unpack_from(">Q", data, chunk + 8)[0]
     if ctype & 0x0001:
         raise Bad("CIA content 0 is encrypted; cannot inspect it")
+    if csize != content_size:
+        raise Bad("CIA content 0 size does not match the header")
     ncch = piece(data, content_off, csize, "CIA content 0")
     return parse_ncch(ncch)
 
