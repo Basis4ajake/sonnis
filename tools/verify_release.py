@@ -35,6 +35,7 @@ import io
 import struct
 import sys
 import zipfile
+import zlib
 
 # Strings that exist only in dev (SONNIS_DEV) or sound (SONNIS_SOUND) builds.
 # Keep in step with source/logserver.c, source/ui.c and source/sound.c;
@@ -289,8 +290,8 @@ def check_zip(name, data, version, expect_dev):
     problems = []
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
-    except zipfile.BadZipFile as e:
-        return ["%s: %s" % (name, e)]
+    except (zipfile.BadZipFile, RuntimeError, NotImplementedError, ValueError, OSError) as e:
+        return ["%s: cannot open zip: %s" % (name, e)]
     names = z.namelist()
     seen = set()
     for n in names:
@@ -310,7 +311,8 @@ def check_zip(name, data, version, expect_dev):
         if n.lower().endswith((".3dsx", ".cia")):
             try:
                 data = z.read(n)
-            except (zipfile.BadZipFile, ValueError, OSError) as e:
+            except (zipfile.BadZipFile, RuntimeError, NotImplementedError, ValueError, OSError,
+                    EOFError, zlib.error) as e:
                 problems.append("%s: cannot read %r: %s" % (name, n, e))
                 continue
             problems += check_bytes("%s!%s" % (name, n), data, version, expect_dev, depth=1)
@@ -321,7 +323,7 @@ def check_zip(name, data, version, expect_dev):
 
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--version", help="expected app version, e.g. 1.0.0")
+    ap.add_argument("--version", help="expected app version, e.g. 1.1.0")
     ap.add_argument("--expect-dev", action="store_true",
                     help="the files are DEV=1 SOUND=1 builds: require the markers instead")
     ap.add_argument("files", nargs="+")

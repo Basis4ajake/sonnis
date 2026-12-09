@@ -47,6 +47,34 @@ def threedsx(body, title="Sonnis"):
 GOOD = threedsx(b"...not available in this build...Sonnis/1.2.3 (Nintendo 3DS)...")
 
 
+def cia(code, title="Sonnis"):
+    """A minimal unencrypted, uncompressed-.code CIA (one content, an NCCH)."""
+    icon = smdh(title)
+    files = [(".code", code), ("icon", icon)]
+    body = bytearray()
+    entries = bytearray()
+    for i, (n, d) in enumerate(files):
+        entries += n.encode().ljust(8, b"\0") + struct.pack("<II", len(body), len(d))
+        body += d + b"\0" * (-len(d) % 0x200)
+    exefs = bytes(entries).ljust(0x200, b"\0") + bytes(body)
+    ncch = bytearray(0x200) + exefs
+    ncch[0x100:0x104] = b"NCCH"
+    ncch[0x18F] = 0x04  # NoCrypto
+    struct.pack_into("<II", ncch, 0x1A0, 1, len(exefs) // 0x200)
+    ncch = bytes(ncch)
+    tmd = bytearray(4 + 0x13C + 0xC4 + 64 * 0x24 + 0x30)
+    struct.pack_into(">I", tmd, 0, 0x10004)
+    body_off = 4 + 0x13C
+    struct.pack_into(">H", tmd, body_off + 0x9E, 1)
+    chunk = body_off + 0xC4 + 64 * 0x24
+    struct.pack_into(">HQ", tmd, chunk + 6, 0, len(ncch))
+    head = bytearray(0x2040)
+    struct.pack_into("<IHHIIIIQ", head, 0, 0x2020, 0, 0, 0, 0, len(tmd), 0, len(ncch))
+    tmd_off = 0x2040
+    pad = b"\0" * (-(tmd_off + len(tmd)) % 64)
+    return bytes(head) + bytes(tmd) + pad + ncch
+
+
 def zipped(files):
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as z:
@@ -95,6 +123,34 @@ def main():
         struct.pack_into("<IHHIIIIQ", hdr, 0, 0x2020, 0, 0, 0, 0, 0x40, 0, 0x10)
         for cut in (0x2020, 0x2040, 0x2080, 0x2100):
             check(problems("a.cia", bytes(hdr[:cut])) != [], "truncated cia (%d bytes) is rejected" % cut)
+        # Positive CIA cases: the .code inside the ExeFS is really inspected.
+        rel = b"not available in this build Sonnis/1.2.3 (Nintendo 3DS)"
+        check(problems("a.cia", cia(rel)) == [], "clean release cia passes")
+        for m in v.DEV_MARKERS + v.SOUND_MARKERS:
+            check(problems("a.cia", cia(rel + b" " + m)) != [], "cia with marker %r is caught" % m)
+        check(problems("a.cia", cia(rel, "Sonnis (dev)")) != [], "cia with dev title is caught")
+        check(problems("a.cia", cia(rel), version="9.9.9") != [], "cia with wrong version is caught")
+        # Encrypted and unknown-compression zip entries fail cleanly.
+        raw = bytearray(zipped(ok))
+        for sig, off in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):
+            i = 0
+            while True:
+                i = raw.find(sig, i)
+                if i < 0:
+                    break
+                raw[i + off] |= 0x01  # "encrypted" flag
+                i += 4
+        check(problems("z.zip", bytes(raw)) != [], "encrypted zip entry is reported, not a traceback")
+        raw = bytearray(zipped(ok))
+        for sig, off in ((b"PK\x03\x04", 8), (b"PK\x01\x02", 10)):
+            i = 0
+            while True:
+                i = raw.find(sig, i)
+                if i < 0:
+                    break
+                struct.pack_into("<H", raw, i + off, 99)
+                i += 4
+        check(problems("z.zip", bytes(raw)) != [], "unknown zip compression is reported, not a traceback")
         # Decompressor: hostile footers fail cleanly.
         for blob in [b"", b"\0" * 8, b"\xff" * 16, struct.pack("<II", 0xFF000010, 0x7FFFFFFF)]:
             try:
