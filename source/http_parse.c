@@ -177,15 +177,19 @@ bool http_line_safe(const char *s)
 	return true;
 }
 
+// The only scheme http_parse_url() accepts.
+static const char http_scheme[] = "http://";
+#define HTTP_SCHEME_LEN (sizeof http_scheme - 1)
+
 bool http_parse_url(const char *url, char *host, size_t host_cap, int *port,
                     char *path, size_t path_cap)
 {
 	if (host_cap) host[0] = 0;
 	if (path_cap) path[0] = 0;
 	*port = 0;
-	if (strncmp(url, "http://", 7) != 0) return false;
+	if (strncmp(url, http_scheme, HTTP_SCHEME_LEN) != 0) return false;
 	if (!http_line_safe(url)) return false;
-	const char *h = url + 7;
+	const char *h = url + HTTP_SCHEME_LEN;
 	const char *slash = strchr(h, '/');
 	const char *colon = strchr(h, ':');
 	if (colon && slash && colon > slash) colon = NULL;
