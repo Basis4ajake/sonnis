@@ -31,8 +31,9 @@ The full review is in [docs/AUDIT.md](docs/AUDIT.md). In short:
 ### Network exposure
 
 - Sonnis is a **client**. It talks to Sonos speakers on the local network over
-  plain HTTP (TCP 1400) and SSDP (UDP 1900). It never contacts the internet,
-  has no telemetry and no update check.
+  plain HTTP (TCP 1400) and SSDP (UDP 1900). It contacts only IP addresses:
+  speakers on the LAN, and any plain-http IP address that an album-art link
+  from a speaker names (no DNS). It has no telemetry and no update check.
 - It listens on the network in exactly one situation: while the
   **Network log** screen is open, a small HTTP server on TCP port 8080 serves
   the last 128 KB of the app's own debug log, read-only, to anyone on the

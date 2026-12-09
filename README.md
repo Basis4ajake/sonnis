@@ -20,7 +20,7 @@ Inc. or Nintendo.
 
 | Console | Status |
 |---|---|
-| Nintendo 2DS (original) | **Tested** |
+| Nintendo 2DS (original) | **Tested** (1.0.0; 1.1.0 re-check pending) |
 | New Nintendo 2DS XL | Needs external validation |
 | Nintendo 3DS (original) | Needs external validation |
 | Nintendo 3DS XL | Needs external validation |
@@ -297,7 +297,7 @@ or in Docker:
 ```sh
 make test     # host tests, no devkitARM needed
 make          # sonnis.3dsx
-docker run --rm -u $(id -u):$(id -g) -v "$PWD":/src -w /src devkitpro/devkitarm make
+docker run --rm -u $(id -u):$(id -g) -v "$PWD":/src -w /src devkitpro/devkitarm@sha256:116afba8df8453961de2936ffab20dd441edf4d682856c1ec8b0e53d7ed0bbf5 make
 ```
 
 **Dev builds** (`make DEV=1`, output `sonnis-dev.3dsx`) add Wi-Fi app upload

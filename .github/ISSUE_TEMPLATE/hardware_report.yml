@@ -28,7 +28,7 @@ body:
     id: version
     attributes:
       label: Sonnis version and install type
-      placeholder: 1.0.0, .3dsx
+      placeholder: 1.1.0, .3dsx
     validations:
       required: true
   - type: input

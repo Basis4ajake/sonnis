@@ -15,7 +15,7 @@ body:
     id: version
     attributes:
       label: Sonnis version
-      description: Settings, the "Sonnis" row (for example 1.0.0).
+      description: Settings, the "Sonnis" row (for example 1.1.0).
     validations:
       required: true
   - type: dropdown
