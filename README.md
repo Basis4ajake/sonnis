@@ -1,3 +1,5 @@
+<p align="center"><img src="meta/logo.png" alt="Sonnis logo: a red S wearing headphones, with the word Sonnis in colourful letters" width="512"></p>
+
 # Sonnis: a Sonos remote for Nintendo 2DS / 3DS
 
 Sonnis is a homebrew app that controls Sonos speakers over your local Wi-Fi. It
@@ -264,3 +266,7 @@ Only items saved as **Sonos Favorites** or in the queue can be played locally. A
 
 MIT, see [LICENSE](LICENSE). Bundles [stb_image](https://github.com/nothings/stb)
 (public domain / MIT).
+
+The logo, icon and banner are original artwork, drawn by `tools/make_art.py`.
+Their lettering uses the [Fredoka](https://github.com/hafontia/Fredoka-One)
+typeface (SIL Open Font License 1.1); the font itself isn't included.
