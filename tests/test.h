@@ -31,13 +31,40 @@ static const char *t_current = "";
 	return t_failed ? 1 : 0; \
 } while (0)
 
-// Deterministic PRNG for the fuzz loops (xorshift64*): same inputs every run,
-// so a failure is always reproducible.
+// PRNG for the fuzz loops (xorshift64*). Deterministic by default, so a
+// failure is always reproducible. For longer or different runs:
+//   FUZZ_SEED=<number>  start from another seed (printed on failure)
+//   FUZZ_SCALE=<n>      run n times as many random iterations
+// `make fuzz` uses both.
 static unsigned long long t_rng = 0x9E3779B97F4A7C15ULL;
+static int t_seeded;
+
+static inline void t_seed(void)
+{
+	if (t_seeded) return;
+	t_seeded = 1;
+	const char *s = getenv("FUZZ_SEED");
+	if (s && *s) {
+		unsigned long long v = strtoull(s, NULL, 0);
+		t_rng = v ? v : 1;
+		fprintf(stderr, "  fuzz seed %llu\n", v);
+	}
+}
+
 static inline unsigned t_rand(void)
 {
+	t_seed();
 	t_rng ^= t_rng >> 12; t_rng ^= t_rng << 25; t_rng ^= t_rng >> 27;
 	return (unsigned)((t_rng * 0x2545F4914F6CDD1DULL) >> 33);
+}
+
+static inline int t_iters(int n)
+{
+	const char *s = getenv("FUZZ_SCALE");
+	long k = s && *s ? strtol(s, NULL, 10) : 1;
+	if (k < 1) k = 1;
+	if (k > 1000) k = 1000;
+	return (int)((long)n * k);
 }
 
 // A heap copy of exactly n bytes plus the NUL, so AddressSanitizer catches a

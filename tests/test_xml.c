@@ -213,7 +213,7 @@ static void fuzz(void)
 		CHECK(n <= cut && b[n] == 0);
 		free(b);
 	}
-	for (int iter = 0; iter < 20000; iter++) {
+	for (int iter = 0; iter < t_iters(20000); iter++) {
 		char *b = t_dup(DOC, len);
 		int flips = 1 + (int)(t_rand() % 8);
 		static const char NASTY[] = "<>&;#x\"'/= \0\xFF\x80\xC3";
@@ -235,7 +235,7 @@ static void fuzz(void)
 		free(b);
 	}
 	// Pure noise.
-	for (int iter = 0; iter < 20000; iter++) {
+	for (int iter = 0; iter < t_iters(20000); iter++) {
 		size_t n = t_rand() % 96;
 		char *b = malloc(n + 1);
 		for (size_t i = 0; i < n; i++) b[i] = (char)("<>&;#xX0123456789abcdef /=\"'\xC3\xA9\xF0"[t_rand() % 31]);

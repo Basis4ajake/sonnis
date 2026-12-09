@@ -263,7 +263,7 @@ static void fuzz(void)
 		}
 	}
 	static const char NASTY[] = "\r\n:0123456789abcdefABCDEFxX;- \t\0\xFF";
-	for (int iter = 0; iter < 30000; iter++) {
+	for (int iter = 0; iter < t_iters(30000); iter++) {
 		const char *src = RESP[t_rand() % (sizeof RESP / sizeof *RESP)];
 		size_t len = strlen(src);
 		char *b = t_dup(src, len);

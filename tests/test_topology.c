@@ -176,7 +176,7 @@ static void fuzz(void)
 		free(b);
 	}
 	static const char NASTY[] = "<>&;#\"'/= \0x";
-	for (int iter = 0; iter < 20000; iter++) {
+	for (int iter = 0; iter < t_iters(20000); iter++) {
 		char *b = t_dup(full, len);
 		int flips = 1 + (int)(t_rand() % 8);
 		for (int f = 0; f < flips; f++) b[t_rand() % len] = NASTY[t_rand() % (sizeof NASTY - 1)];

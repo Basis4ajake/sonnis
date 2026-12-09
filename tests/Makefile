@@ -3,6 +3,7 @@
 # AddressSanitizer and UndefinedBehaviorSanitizer and runs them.
 #
 #   make            build and run everything
+#   make fuzz       the parser fuzz loops, 20x longer, from a random seed
 #   make CC=clang   same, with clang
 #   make SAN=       without sanitizers (for a quick look with a debugger)
 #   make clean
@@ -23,12 +24,20 @@ export UBSAN_OPTIONS = print_stacktrace=1:halt_on_error=1
 
 TESTS = xml http topology net logserver_release logserver_dev
 
-.PHONY: all clean run language
+.PHONY: all clean run language fuzz
 all: run language
 
 run: $(addprefix $(B)/test_,$(TESTS))
 	@set -e; for t in $^; do ./$$t; done
 	@echo "all host tests passed"
+
+# Longer randomized run of the pure parser tests. The seed is printed so a
+# failure can be replayed with: make fuzz FUZZ_SEED=<seed>
+FUZZ_SCALE ?= 20
+fuzz: $(B)/test_xml $(B)/test_http $(B)/test_topology
+	@seed="$(FUZZ_SEED)"; [ -n "$$seed" ] || seed=$$(od -An -N4 -tu4 /dev/urandom | tr -d ' '); \
+	echo "fuzz seed $$seed"; \
+	set -e; for t in $^; do FUZZ_SEED=$$seed FUZZ_SCALE=$(FUZZ_SCALE) ./$$t; done
 
 language:
 	@sh check_language.sh
