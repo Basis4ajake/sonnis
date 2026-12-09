@@ -1,3 +1,5 @@
+<p align="center"><img src="meta/logo.png" alt="Sonnis logo: a red S wearing headphones, with the word Sonnis in colourful letters" width="512"></p>
+
 # Sonnis: a Sonos remote for Nintendo 2DS / 3DS
 
 Sonnis is a homebrew app that controls Sonos speakers over your local Wi-Fi. It
@@ -69,6 +71,22 @@ drag lists to scroll, and tap the ▶ on an album row to play it without opening
 
 Sonnis is a hobby project and is not affiliated with or endorsed by Sonos, Inc.
 
+### Quickest: scan the QR code with FBI
+
+<img src="meta/install-qr.png" alt="QR code linking to the latest sonnis.cia" width="180" align="right">
+
+If you have [FBI](https://github.com/lifehackerhansol/FBI) installed, you
+don't need a PC or to take out the SD card:
+
+1. Connect the console to Wi-Fi.
+2. Open **FBI → Remote Install → Scan QR Code**.
+3. Point the camera at this code and confirm the install.
+
+Sonnis appears on the Home Menu. The code always fetches the newest release,
+so scanning it again later updates the app; your settings are kept.
+
+### Or copy it to the SD card
+
 1. Download `sonnis-<version>.zip` from the
    [latest release](https://github.com/Basis4ajake/sonnis/releases/latest).
 2. Extract it to the **root of your SD card**. It puts the app at
@@ -78,10 +96,11 @@ Sonnis is a hobby project and is not affiliated with or endorsed by Sonos, Inc.
 4. Make sure the 2DS is connected to the **same Wi-Fi network** as your Sonos
    system (System Settings → Internet Settings).
 
-**Prefer a Home Menu icon?** Download `sonnis.cia` from the same release
-instead and install it with [FBI](https://github.com/lifehackerhansol/FBI)
-(or another CIA installer). It's the same app; settings are shared with the
-`.3dsx` version. Uninstall it from System Settings → Data Management.
+**Prefer a Home Menu icon without the QR code?** Download `sonnis.cia` from
+the same release instead and install it with
+[FBI](https://github.com/lifehackerhansol/FBI) (or another CIA installer).
+It's the same app; settings are shared with the `.3dsx` version. Uninstall it
+from System Settings → Data Management.
 
 Settings are saved to `sdmc:/3ds/sonnis/settings.ini` (plain text, safe to edit
 on a PC) and history to `sdmc:/3ds/sonnis/history.txt`.
@@ -101,7 +120,7 @@ docker run --rm -u $(id -u):$(id -g) -v "$PWD":/src -w /src devkitpro/devkitarm 
 
 The output is `sonnis.3dsx` (with an embedded SMDH icon/title). `make clean` removes build files.
 
-**Dev builds.** `make DEV=1` builds `sonnis-dev.3dsx` (version `1.0.0-dev`, in
+**Dev builds.** `make DEV=1` builds `sonnis-dev.3dsx` (version `1.0.1-dev`, in
 `build-dev/`). It adds Wi-Fi uploads (`PUT /install`)
 and Luma crash-dump downloads (`/dumps`) to the Network log screen's web server.
 These have no authentication, so anyone on the same Wi-Fi could replace the app
@@ -159,7 +178,7 @@ color.accent = #FF8800
     floor.
   - **Ozzy / Black Sabbath:** a Halloween storm with lightning on both
     screens, bats, a graveyard and jack-o'-lanterns.
-- **Party mode:** in Settings, press **"Sonnis 1.0.0" seven times** to reveal a
+- **Party mode:** in Settings, press **"Sonnis <version>" seven times** to reveal a
   hidden row that forces any effect on every song, or turns song effects off.
 - **Vocabulary → Prince of Darkness:** explicit, Ozzy-flavoured wording
   throughout. Every room becomes "Fucking …" or "Bloody …".
@@ -247,3 +266,7 @@ Only items saved as **Sonos Favorites** or in the queue can be played locally. A
 
 MIT, see [LICENSE](LICENSE). Bundles [stb_image](https://github.com/nothings/stb)
 (public domain / MIT).
+
+The logo, icon and banner are original artwork, drawn by `tools/make_art.py`.
+Their lettering uses the [Fredoka](https://github.com/hafontia/Fredoka-One)
+typeface (SIL Open Font License 1.1); the font itself isn't included.
