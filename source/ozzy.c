@@ -8,13 +8,17 @@ bool g_ozzy;
 
 typedef struct { const char *from, *to; } vox_t;
 
-// Original lines in the spirit of a certain Birmingham metal legend:
-// f-bombs first (his signature), plus Brummie/British pub swearing.
-// Diagnostics and the network log are left alone: those need to stay exact.
+// The explicit vocabulary. Original lines in the spirit of a certain
+// Birmingham metal legend: strong language first, plus British pub swearing.
+// THIS TABLE IS THE ONLY PLACE EXPLICIT WORDS MAY APPEAR in the project: the
+// left column (what the app says by default) must stay clean, and
+// tests/check_language.sh fails the build if profanity shows up anywhere
+// else. Diagnostics and the network log are drawn without this filter
+// (text_plain in ui.c): those need to stay exact.
 static const vox_t TABLE[] = {
 	// top screen
 	{ "NOW PLAYING", "NOW FUCKING ROCKING" },
-	{ "PAUSED", "HAVING A FUCKING FAG BREAK" },
+	{ "PAUSED", "HAVING A FUCKING TEA BREAK" },
 	{ "STOPPED", "SILENCE. FUCKING HELL." },
 	{ "LOADING", "SHAAARON! IT'S LOADING!" },
 	{ "Nothing playing", "Nothing's on, you daft twat" },
@@ -101,6 +105,12 @@ static const vox_t TABLE[] = {
 	{ "Circle pad scratches the record", "Circle pad scratches the fucking record" },
 };
 
+// Room-name decorations (see prefix_rooms). Kept next to the table so every
+// explicit string is in one block.
+#define ROOM_PREFIX_A "Fucking "
+#define ROOM_PREFIX_B "Bloody "
+// ---- end of explicit strings ------------------------------------------------
+
 #define MAX_ROOMS 32
 static char rooms[MAX_ROOMS][64];
 static int room_n;
@@ -128,7 +138,7 @@ static const char *room_prefix(const char *name)
 {
 	unsigned h = 5381;
 	for (; *name; name++) h = h * 33 + (unsigned char)*name;
-	return (h >> 3) & 1 ? "Fucking " : "Bloody ";
+	return (h >> 3) & 1 ? ROOM_PREFIX_A : ROOM_PREFIX_B;
 }
 
 static const char *prefix_rooms(const char *s, char *out, size_t cap)

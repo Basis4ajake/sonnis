@@ -256,11 +256,16 @@ The Ozzy filter does two passes:
 1. **Table pass:** exact, prefix (`"Connecting to *"`) and suffix
    (`"*is busy - try again in a moment"`) matches. These rewrite the UI and
    the worker's toasts without touching the code that produces them.
-2. **Room pass:** every whole-word room name becomes "Fucking *Room*" or
-   "Bloody *Room*". The word is fixed per room by hashing the name, and longer
-   names are matched first.
+2. **Room pass:** every whole-word room name gets an expletive in front. The
+   word is fixed per room by hashing the name, and longer names are matched
+   first.
 
-Diagnostics and the network log skip the filter so error details stay exact.
+The filter is off by default; `vox()` then returns its argument untouched.
+Every explicit string lives in the table in `ozzy.c` and nowhere else, which
+`tests/check_language.sh` enforces.
+
+Diagnostics and the network log are drawn with `text_plain()`, which skips
+the filter, so error details stay exact.
 
 ### Themes and effects (`ui_theme.c`, `ui.c`)
 

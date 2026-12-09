@@ -162,7 +162,7 @@ color.accent = #FF8800
 - **Party mode:** in Settings, press **"Sonnis 1.0.0" seven times** to reveal a
   hidden row that forces any effect on every song, or turns song effects off.
 - **Vocabulary → Prince of Darkness:** explicit, Ozzy-flavoured wording
-  throughout. Every room becomes "Fucking …" or "Bloody …".
+  throughout, room names included. Off by default.
 - **Vinyl:** Settings → Album artwork → Vinyl makes the album art spin as a
   33⅓ record. Hold the circle pad to scratch through the song.
 - Press **R at volume 100**: it goes to eleven.

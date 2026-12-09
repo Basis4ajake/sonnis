@@ -132,15 +132,24 @@ static void fit(const char *s, float px, float maxw, char *out, size_t cap)
 
 enum { AL_LEFT, AL_CENTER, AL_RIGHT };
 
-static float text(const char *s, float x, float y, float px, u32 color, int align, float maxw)
+// Draws s as-is, without the vocabulary filter: for the network log and
+// diagnostics, whose lines must be shown exactly as they were recorded.
+static float text_plain(const char *s, float x, float y, float px, u32 color, int align, float maxw)
 {
-	char vb[256], buf[256];
-	fit(vox(s, vb, sizeof vb), px, maxw, buf, sizeof buf);
+	char buf[256];
+	fit(s, px, maxw, buf, sizeof buf);
 	float w = font_measure(buf, px);
 	if (align == AL_CENTER) x -= w / 2;
 	else if (align == AL_RIGHT) x -= w;
 	font_draw(buf, x, y, px, color);
 	return w;
+}
+
+// UI text: goes through the vocabulary filter (a no-op in the default mode).
+static float text(const char *s, float x, float y, float px, u32 color, int align, float maxw)
+{
+	char vb[256];
+	return text_plain(vox(s, vb, sizeof vb), x, y, px, color, align, maxw);
 }
 
 // Two-line word wrap; second line is ellipsized. Returns lines used.
@@ -1736,7 +1745,7 @@ static void draw_diag_top(ctrl_state_t *st)
 	text("Network diagnostics", 8, 3, 12, C.text, AL_LEFT, 0);
 	if (st->diag_running) text(spinner(), TOP_W - 8, 3, 12, C.accent, AL_RIGHT, 0);
 	for (int i = 0; i < st->diag_count; i++)
-		text(st->diag[i], 6, 24 + i * 12.0f, 11, C.text, AL_LEFT, TOP_W - 12);
+		text_plain(st->diag[i], 6, 24 + i * 12.0f, 11, C.text, AL_LEFT, TOP_W - 12);
 	if (st->diag_count == 0) text("Running...", 6, 24, 12, C.muted, AL_LEFT, 0);
 }
 
@@ -1775,7 +1784,7 @@ static void draw_netlog_top(void)
 	static char lines[NETLOG_LINES][NETLOG_WIDTH];
 	int n = netlog_copy(lines, NETLOG_LINES);
 	if (n == 0) text("No network errors so far.", 6, 26, 12, C.muted, AL_LEFT, 0);
-	for (int i = 0; i < n; i++) text(lines[i], 6, 23 + i * 12.0f, 11, C.text, AL_LEFT, TOP_W - 12);
+	for (int i = 0; i < n; i++) text_plain(lines[i], 6, 23 + i * 12.0f, 11, C.text, AL_LEFT, TOP_W - 12);
 }
 
 static void netlog_input(const input_t *in)
