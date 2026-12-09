@@ -498,7 +498,7 @@ static void log_rotation(void)
 	memset(line, 'x', sizeof line - 1);
 	line[sizeof line - 1] = 0;
 	long written = 0;
-	for (int i = 0; written < 3L * NETLOG_FILE_MAX; i++) {
+	while (written < 3L * NETLOG_FILE_MAX) {
 		netlog_file_line(line);
 		written += (long)sizeof line;
 	}
