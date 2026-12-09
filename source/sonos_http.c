@@ -173,7 +173,7 @@ int http_request(const char *ip, int port, const char *method, const char *path,
 	                  "%s %s HTTP/1.1\r\n"
 	                  "Host: %s:%d\r\n"
 	                  "Connection: close\r\n"
-	                  "User-Agent: Sonnis/1.0 (Nintendo 3DS)\r\n"
+	                  "User-Agent: Sonnis/" APP_VERSION " (Nintendo 3DS)\r\n"
 	                  "Content-Length: %u\r\n"
 	                  "%s\r\n",
 	                  method, path, ip, port, (unsigned)body_len, extra_headers ? extra_headers : "");

@@ -157,6 +157,7 @@ static void http_complete_and_cut(void)
 	CHECK_INT(get("/x", &r, 4096, 2000), HTTP_OK);
 	CHECK_INT(r.status, 200); CHECK_INT(r.len, 5); CHECK_STR(r.body, "hello");
 	CHECK(strstr(fake.req[0], "GET /x HTTP/1.1\r\n") == fake.req[0]);
+	CHECK(strstr(fake.req[0], "\r\nUser-Agent: Sonnis/test (Nintendo 3DS)\r\n") != NULL);
 	http_response_free(&r);
 	fake_stop();
 
