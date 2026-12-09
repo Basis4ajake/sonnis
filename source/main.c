@@ -9,6 +9,7 @@
 
 #include "controller.h"
 #include "input.h"
+#include "logserver.h"
 #include "network.h"
 #include "netlog.h"
 #include "settings.h"
@@ -58,9 +59,13 @@ int main(int argc, char **argv)
 	sound_exit();
 	settings_save(&g_settings);
 	ui_exit();
-	// Removing the socket service under a live worker crashes its next
-	// close() (that was the 1.0 crash). Leaking it at exit is harmless.
-	if (worker_stopped) network_exit();
+	// ui_exit() stopped the log server; this only waits again if that timed
+	// out, and says whether its thread is gone.
+	bool log_stopped = logserver_stop();
+	// Removing the socket service under a live worker or log-server thread
+	// crashes its next socket call (that was the 1.0 crash). Leaking it at
+	// exit is harmless.
+	if (worker_stopped && log_stopped) network_exit();
 	gfxExit();
 	return 0;
 }

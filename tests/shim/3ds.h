@@ -38,6 +38,7 @@ int LightEvent_WaitTimeout(LightEvent *e, s64 timeout_ns);
 
 // ---- ps (system random generator) -----------------------------------------------
 extern bool shim_ps_fail; // tests set this to exercise the fallback path
+extern bool shim_join_timeout; // threadJoin() reports a timeout without waiting
 Result psInit(void);
 void psExit(void);
 Result PS_GenerateRandomBytes(void *out, size_t len);

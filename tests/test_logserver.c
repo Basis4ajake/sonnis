@@ -178,6 +178,25 @@ static void stop_while_held(void)
 	logserver_start();
 }
 
+// stop reports whether the thread really finished, so main() only shuts the
+// socket service down under a joined thread.
+static void stop_reports_join(void)
+{
+	shim_join_timeout = true;   // as if the thread were stuck
+	CHECK(!logserver_stop());
+	CHECK(!logserver_running());
+	logserver_start();          // not restarted over a thread that may be live
+	CHECK(!logserver_running());
+	shim_join_timeout = false;
+	CHECK(logserver_stop());    // joins it now
+	CHECK(logserver_stop());    // nothing left to stop
+	logserver_start();
+	CHECK(logserver_running());
+	CHECK(logserver_stop());
+	logserver_start();
+	CHECK(logserver_running());
+}
+
 #ifndef SONNIS_DEV
 static void release_has_no_dev_endpoints(void)
 {
@@ -377,7 +396,7 @@ int main(void)
 	RUN(dev_off_until_armed); RUN(dev_upload); RUN(dev_upload_framing); RUN(dev_dumps);
 	RUN(dev_lockout); RUN(dev_token_fallback);
 #endif
-	RUN(hostile_clients); RUN(stop_while_held);
+	RUN(hostile_clients); RUN(stop_while_held); RUN(stop_reports_join);
 	logserver_stop();
 #ifdef SONNIS_DEV
 	TEST_SUMMARY("logserver (dev)");

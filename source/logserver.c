@@ -495,9 +495,9 @@ void logserver_start(void)
 	if (!thread) set_running(false);
 }
 
-void logserver_stop(void)
+bool logserver_stop(void)
 {
-	if (!thread) return;
+	if (!thread) return true;
 	set_running(false);
 #ifdef SONNIS_DEV
 	dev_disarm(); // the token dies with the screen
@@ -506,9 +506,10 @@ void logserver_stop(void)
 	// this normally returns at once. If the thread is somehow still busy
 	// (a slow SD write), leave it alone: freeing a running thread's stack
 	// crashes the app. logserver_start() reaps it later.
-	if (R_FAILED(threadJoin(thread, 3ULL * 1000000000ULL))) return;
+	if (R_FAILED(threadJoin(thread, 3ULL * 1000000000ULL))) return false;
 	threadFree(thread);
 	thread = NULL;
+	return true;
 }
 
 bool logserver_running(void) { return running_now(); }

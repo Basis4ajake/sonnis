@@ -70,8 +70,11 @@ Thread threadCreate(ThreadFunc entry, void *arg, size_t stack, int prio, int cor
 	return t;
 }
 
+bool shim_join_timeout;
+
 Result threadJoin(Thread t, u64 timeout_ns)
 {
+	if (shim_join_timeout) return -1;
 	struct timespec dl;
 	clock_gettime(CLOCK_MONOTONIC, &dl);
 	dl.tv_sec += (time_t)(timeout_ns / 1000000000ULL);

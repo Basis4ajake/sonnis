@@ -19,7 +19,10 @@
 #endif
 
 void logserver_start(void);
-void logserver_stop(void);
+// Stops the server. Returns false if its thread did not finish in time and
+// may still be using sockets (so the socket service must not be shut down);
+// true once it has joined or was not running. Safe to call again.
+bool logserver_stop(void);
 bool logserver_running(void);
 int logserver_hits(void); // number of requests answered
 
