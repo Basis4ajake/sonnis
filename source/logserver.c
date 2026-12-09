@@ -218,8 +218,14 @@ static void request_token(const char *head, const char *query, char out[LOGSERVE
 }
 
 // True if this request may use the dev endpoints; otherwise answers it.
-static bool dev_authorised(int c, const char *head, const char *query)
+static bool dev_authorised(int c, const char *req, size_t head_len, const char *query)
 {
+	// Look for the header in the head only, never in upload bytes that
+	// arrived with it.
+	char head[1024];
+	if (head_len >= sizeof head) head_len = sizeof head - 1;
+	memcpy(head, req, head_len);
+	head[head_len] = 0;
 	char got[LOGSERVER_TOKEN_LEN + 2];
 	request_token(head, query, got);
 
@@ -329,7 +335,7 @@ static bool serve_dev(int c, const char *method, const char *path, const char *q
 	bool put = !strcmp(method, "PUT");
 	bool dumps = !strcmp(method, "GET") && (!strcmp(path, "/dumps") || !strncmp(path, "/dump/", 6));
 	if (!put && !dumps) return false;
-	if (!dev_authorised(c, req, query)) return true;
+	if (!dev_authorised(c, req, head_len, query)) return true;
 
 	if (put) {
 		// PUT /install          -> the app itself (keeps the build on the SD card)

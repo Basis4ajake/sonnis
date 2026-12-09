@@ -241,6 +241,11 @@ static void dev_upload(void)
 	CHECK(status_is(r, "200"));
 	CHECK_INT(file_size("sdmc:/3ds/sonnis/sonnis.3dsx"), 12);
 	CHECK_INT(file_size("sdmc:/3ds/sonnis/sonnis.3dsx.part"), -1);
+	// A token header inside the upload body does not count.
+	char body[64];
+	int bn = snprintf(body, sizeof body, "\r\nX-Sonnis-Token: %s\r\n", token);
+	CHECK(status_is(put("/install", NULL, body, (size_t)bn, NULL), "403"));
+	CHECK_INT(file_size("sdmc:/3ds/sonnis/sonnis.3dsx"), 12);
 	// Token in the query string works too (for a browser or plain curl -T).
 	char path[64];
 	snprintf(path, sizeof path, "/install?token=%s", token);
