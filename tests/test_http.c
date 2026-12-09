@@ -66,6 +66,17 @@ static void chunked_detection(void)
 	CHECK(!http_is_chunked("HTTP/1.1 200 OK\r\nX-Transfer-Encoding: chunked"));
 	CHECK(!http_is_chunked("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunk"));
 	CHECK(!http_is_chunked("HTTP/1.1 200 OK"));
+	// Whole tokens only.
+	CHECK(!http_is_chunked("HTTP/1.1 200 OK\r\nTransfer-Encoding: notchunked"));
+	CHECK(!http_is_chunked("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunkedx"));
+	CHECK(!http_is_chunked("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip;chunked"));
+	CHECK(!http_is_chunked("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked x"));
+	CHECK(!http_is_chunked("HTTP/1.1 200 OK\r\nTransfer-Encoding:"));
+	CHECK(http_is_chunked("HTTP/1.1 200 OK\r\nTransfer-Encoding:chunked"));
+	CHECK(http_is_chunked("HTTP/1.1 200 OK\r\nTransfer-Encoding: \tChunked \r\n"));
+	CHECK(http_is_chunked("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip,chunked"));
+	CHECK(http_is_chunked("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked , gzip"));
+	CHECK(http_is_chunked("HTTP/1.1 200 OK\r\nTransfer-Encoding: x-notchunked, chunked\r\n"));
 }
 
 static void dechunk_case(const char *in, long want_len, const char *want, bool want_complete)
@@ -174,10 +185,15 @@ static void url_cases(void)
 		CHECK(!http_parse_url(bad[i], host, sizeof host, &port, path, sizeof path));
 		CHECK(strlen(host) < sizeof host);
 	}
-	// A long path is cut to fit, never overflowed.
+	// A path that does not fit is rejected, like an over-long host, rather
+	// than cut down to a different path.
 	char small[8];
-	CHECK(http_parse_url("http://192.0.2.1/abcdefghijkl", host, sizeof host, &port, small, sizeof small));
-	CHECK_INT(strlen(small), 7);
+	strcpy(host, "stale");
+	CHECK(!http_parse_url("http://192.0.2.1/abcdefghijkl", host, sizeof host, &port, small, sizeof small));
+	CHECK_STR(small, ""); CHECK_STR(host, ""); CHECK_INT(port, 0);
+	CHECK(!http_parse_url("http://192.0.2.1/abcdefg", host, sizeof host, &port, small, sizeof small)); // 8 + NUL
+	CHECK(http_parse_url("http://192.0.2.1/abcdef", host, sizeof host, &port, small, sizeof small));  // exactly fits
+	CHECK_STR(small, "/abcdef");
 }
 
 static void line_safe_cases(void)

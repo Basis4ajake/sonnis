@@ -121,6 +121,17 @@ static void malformed(void)
 	CHECK_INT(n, 1);
 	CHECK_STR(sp[0].uuid, "G");
 	free(b);
+	// A long Location path is fine: only the host is used, and the path buffer
+	// holds anything the Location buffer can (http_parse_url rejects paths
+	// that don't fit).
+	b = reply("<ZoneGroupState><ZoneGroups><ZoneGroup Coordinator=\"H\" ID=\"g\">"
+	          "<ZoneGroupMember UUID=\"H\" Location=\"http://192.0.2.17:1400/xml/"
+	          "a-rather-long-device-description-path/that-goes-on-and-on/and-on/device_description.xml\" ZoneName=\"H\"/>"
+	          "</ZoneGroup></ZoneGroups></ZoneGroupState>");
+	n = sonos_parse_topology(b, sp, MAX_SPEAKERS);
+	CHECK_INT(n, 1);
+	CHECK_STR(sp[0].ip, "192.0.2.17");
+	free(b);
 	// Over-long attribute values are cut to the field size, never overflowed.
 	char big[600];
 	memset(big, 'N', sizeof big - 1); big[sizeof big - 1] = 0;

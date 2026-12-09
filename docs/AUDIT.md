@@ -491,7 +491,7 @@ in the commit. Nothing here was re-tested on a console; see "Still open".
 | V9 | Browse takes at most the requested number of entries | `31fd321` | `test_net.c` stuffed browse reply |
 | V10 | `xml_attr` look-behind bounded | `257c7df` | `test_xml.c` |
 | V11 | Surrogates decode to U+FFFD; numeric references parsed digit by digit | `257c7df` | `test_xml.c` |
-| V12 | Chunked detected only on a `Transfer-Encoding` line | `9bf577d` | `test_http.c` |
+| V12 | Chunked detected only on a `Transfer-Encoding` line, and only as a whole comma-separated coding (the token match came later) | `9bf577d`; token match: "Match chunked as a whole token; reject over-long URL paths" | `test_http.c` |
 | V13 | Strict decimal `Content-Length` in the client and the log server | `9bf577d`, `c7747cc` | `test_http.c`, `test_logserver.c` |
 | V14 | `read_tail` refuses a failed `ftell` | `c7747cc` | code review (no portable way to make `ftell` fail in a test) |
 | V15 | Time fields capped, volume clamped | `31fd321` | `test_net.c` |

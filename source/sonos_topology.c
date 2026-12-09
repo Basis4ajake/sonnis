@@ -40,7 +40,7 @@ int sonos_parse_topology(char *soap_body, sonos_speaker_t *out, int max)
 		while (count < max && xml_find(m, "ZoneGroupMember", &mopen, NULL, NULL, &mafter)) {
 			sonos_speaker_t *s = &out[count];
 			memset(s, 0, sizeof *s);
-			char loc[128], invis[8], host[sizeof s->ip], path[64];
+			char loc[128], invis[8], host[sizeof s->ip], path[sizeof loc];
 			int port;
 			xml_attr(mopen, "UUID", s->uuid, sizeof s->uuid);
 			xml_attr(mopen, "ZoneName", s->name, sizeof s->name);

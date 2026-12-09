@@ -83,9 +83,18 @@ bool http_is_chunked(const char *headers)
 		if (strncasecmp(v, name, sizeof name - 1)) continue;
 		v += sizeof name - 1;
 		const char *eol = strstr(v, "\r\n");
-		size_t n = eol ? (size_t)(eol - v) : strlen(v);
-		for (size_t i = 0; i + 7 <= n; i++)
-			if (!strncasecmp(v + i, "chunked", 7)) return true;
+		const char *end = eol ? eol : v + strlen(v);
+		// A comma-separated list of codings: "chunked" must be one of them
+		// whole, not part of a longer word.
+		while (v < end) {
+			while (v < end && (is_blank(*v) || *v == ',')) v++;
+			const char *t = v;
+			while (v < end && !is_blank(*v) && *v != ',') v++;
+			size_t tl = (size_t)(v - t);
+			while (v < end && is_blank(*v)) v++;
+			bool whole = v == end || *v == ',';
+			if (tl == 7 && whole && !strncasecmp(t, "chunked", 7)) return true;
+		}
 	}
 	return false;
 }
@@ -195,7 +204,9 @@ bool http_parse_url(const char *url, char *host, size_t host_cap, int *port,
 		if (v < 1 || v > 65535) return false;
 		*port = v;
 	}
-	str_copy(path, slash ? slash : "/", path_cap);
+	const char *src = slash ? slash : "/";
+	if (strlen(src) >= path_cap) { if (host_cap) host[0] = 0; *port = 0; return false; } // would be cut short
+	str_copy(path, src, path_cap);
 	return true;
 }
 

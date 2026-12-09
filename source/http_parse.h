@@ -39,8 +39,9 @@ long http_content_length(const char *buf, size_t header_len);
 // reply is never mistaken for a complete one, and can be retried).
 int http_eof_result(size_t len, size_t header_len, long content_len);
 
-// True if the NUL-terminated header block declares a chunked body. Looks only
-// at Transfer-Encoding lines, ignoring case.
+// True if the NUL-terminated header block declares a chunked body: "chunked"
+// is one of the comma-separated codings on a Transfer-Encoding line, as a
+// whole word, ignoring case.
 bool http_is_chunked(const char *headers);
 
 // Decodes a chunked body in place. Returns the decoded length or -1 (a size
@@ -61,7 +62,8 @@ int http_finish_response(char *buf, size_t len, int *status, size_t *body_len);
 
 // Splits "http://host:port/path" into its parts. https is rejected because the
 // 2DS has no practical TLS stack here. The port must be 1-65535 and neither
-// host nor path may contain control characters.
+// host nor path may contain control characters. A host or path that does not
+// fit its buffer is rejected rather than cut short.
 bool http_parse_url(const char *url, char *host, size_t host_cap, int *port,
                     char *path, size_t path_cap);
 
