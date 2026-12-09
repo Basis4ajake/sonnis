@@ -62,7 +62,7 @@ GFXBUILD	:=	$(BUILD)
 APP_TITLE	:=	Sonnis
 APP_DESCRIPTION	:=	Sonos remote for 2DS/3DS
 APP_AUTHOR	:=	Sonnis project
-VERSION		:=	1.0.0
+VERSION		:=	1.1.0
 ifeq ($(DEV),1)
 APP_TITLE	:=	Sonnis (dev)
 VERSION		:=	$(VERSION)-dev

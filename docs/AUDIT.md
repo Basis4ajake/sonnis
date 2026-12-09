@@ -472,3 +472,48 @@ Not planned, with reasons:
   heavyweight dependency or a rewrite with no demonstrated need.
 - **Renaming the `ozzy` setting key or source files.** The key is part of the
   on-disk settings format; renaming it would break existing users.
+
+## 15. Remediation status
+
+Each item below was fixed with a regression test or other evidence, named
+in the commit. Nothing here was re-tested on a console; see "Still open".
+
+| # | Fix | Commit | Evidence |
+|---|---|---|---|
+| V1 | Dev endpoints off until armed on the console; per-session random token; lockout after 5 wrong tokens; token only from the request head | `c7747cc`, `360c0ad` | `tests/test_logserver.c` (dev) |
+| V2 | Same token and arming for crash-dump listing and download | `c7747cc` | `tests/test_logserver.c` (dev) |
+| V3 | Never free a thread that did not join; atomic shared flags | `c7747cc`, `93f2810` | `test_logserver.c` stop-while-held (the shim aborts on such a free); ThreadSanitizer run |
+| V4 | 3 s head deadline, 1 KB head cap, non-blocking sockets, 5 s stall limit, stop flag checked every 200 ms | `c7747cc` | `test_logserver.c` hostile clients |
+| V5 | Query strings removed from logged paths; `debug.log` rotated at 256 KB | `9bf577d`, `4da0aeb` | `tests/test_net.c` log redaction and rotation |
+| V6 | Short body or close before headers = dropped connection (retried when safe) | `9bf577d`, `31fd321` | `test_http.c`, `test_net.c` |
+| V7 | Album art limited to 4096 px per side | `31fd321` | `test_net.c` oversized PNG |
+| V8 | Control characters rejected in method, path and host; port range checked | `9bf577d` | `test_http.c`, `test_net.c`, `test_topology.c` |
+| V9 | Browse takes at most the requested number of entries | `31fd321` | `test_net.c` stuffed browse reply |
+| V10 | `xml_attr` look-behind bounded | `257c7df` | `test_xml.c` |
+| V11 | Surrogates decode to U+FFFD; numeric references parsed digit by digit | `257c7df` | `test_xml.c` |
+| V12 | Chunked detected only on a `Transfer-Encoding` line | `9bf577d` | `test_http.c` |
+| V13 | Strict decimal `Content-Length` in the client and the log server | `9bf577d`, `c7747cc` | `test_http.c`, `test_logserver.c` |
+| V14 | `read_tail` refuses a failed `ftell` | `c7747cc` | code review (no portable way to make `ftell` fail in a test) |
+| V15 | Time fields capped, volume clamped | `31fd321` | `test_net.c` |
+| V16 | History load capped at 15 entries | `31fd321` | `test_net.c` |
+| V17 | Network log and diagnostics drawn without the vocabulary filter | `3797db9` | code review; `test_ozzy.c` covers the filter itself |
+| C1 | Host test suite: unit, fake speaker, log server, vocabulary, fuzz; ASan/UBSan, TSan, clang | `257c7df` onwards | `make test`, `docs/TESTING.md` |
+| C2 | `tools/verify_release.py` checks `.3dsx`, decompressed `.cia` code and ZIP; dev build as negative control | `f3bb09b`, `796b00f`, `bab4bd1` | run on real release and dev artifacts; `tests/test_verify_release.py` |
+| C3 | Every action pinned to a commit SHA | `796b00f` | workflow files |
+| C4 | Dependabot for GitHub Actions | `796b00f` | `.github/dependabot.yml` |
+| D1 | `CONTRIBUTING.md`, `THIRD_PARTY_NOTICES.md`, testing, hardware and release docs, issue templates | `796b00f`, `c60d0aa` | files |
+| s.10 | Slur-adjacent table word replaced; expletive removed from a comment and the README; clean-language check | `3797db9` | `tests/check_language.sh` |
+
+### Still open
+
+- **Console testing.** Every change above was tested on a PC only (host
+  tests plus release, dev and CIA builds with the pinned toolchain). The
+  log-server and HTTP changes in particular need a run on a 2DS before a
+  release (`docs/HARDWARE_TESTING.md`).
+- **Owner decisions** listed in `THIRD_PARTY_NOTICES.md`: provenance of
+  `icon.png`, reuse of the GPL-3.0 project's RSF template, real performer
+  names in feature names, and whether to ship newlib's licence notices.
+- **CI not yet run** with the new workflow; the first push will show
+  whether the host-test jobs run as written on GitHub's runners.
+- Build provenance attestations and reproducible-build checks (see
+  `docs/RELEASE.md`).

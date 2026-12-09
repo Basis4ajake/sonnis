@@ -10,7 +10,7 @@ console can run.
 
 | Model | Status | Tested version | Notes |
 |---|---|---|---|
-| Nintendo 2DS (original) | **Tested** | 1.0.0 | Reference hardware for timeouts and performance. |
+| Nintendo 2DS (original) | **Tested** | 1.0.0 | Reference hardware for timeouts and performance. 1.1.0 must be re-checked before release (docs/RELEASE.md). |
 | New Nintendo 2DS XL | Needs external validation | — | |
 | Nintendo 3DS (original) | Needs external validation | — | |
 | Nintendo 3DS XL | Needs external validation | — | |
