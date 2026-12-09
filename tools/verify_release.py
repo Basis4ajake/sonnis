@@ -176,7 +176,7 @@ def blz_decompress(comp):
 
 def parse_ncch(ncch):
     """Returns (program bytes, SMDH or None) from an unencrypted NCCH."""
-    if piece(ncch, 0x100, 4, "NCCH magic") != b"NCCH":
+    if len(ncch) < 0x200 or ncch[0x100:0x104] != b"NCCH":
         raise Bad("content 0 is not an NCCH")
     flags7 = ncch[0x18F]
     if not flags7 & 0x04:
@@ -277,8 +277,8 @@ def check_bytes(name, data, version, expect_dev, depth=0):
             return check_zip(name, data, version, expect_dev)
         else:
             return ["%s: unknown artifact type" % name]
-    except Bad as e:
-        return ["%s: %s" % (name, e)]
+    except (Bad, struct.error, IndexError, ValueError) as e:
+        return ["%s: %s" % (name, e or "malformed")]
     problems = check_program(name, prog, smdh, version, expect_dev)
     if not problems:
         print("ok   %s [%s]" % (name, what))
@@ -308,7 +308,12 @@ def check_zip(name, data, version, expect_dev):
         return problems + ["%s: unpacks to more than %d bytes" % (name, MAX_FILE)]
     for n in names:
         if n.lower().endswith((".3dsx", ".cia")):
-            problems += check_bytes("%s!%s" % (name, n), z.read(n), version, expect_dev, depth=1)
+            try:
+                data = z.read(n)
+            except (zipfile.BadZipFile, ValueError, OSError) as e:
+                problems.append("%s: cannot read %r: %s" % (name, n, e))
+                continue
+            problems += check_bytes("%s!%s" % (name, n), data, version, expect_dev, depth=1)
     if not problems:
         print("ok   %s [zip: %s]" % (name, ", ".join(sorted(seen))))
     return problems

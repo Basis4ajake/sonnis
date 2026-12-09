@@ -90,6 +90,11 @@ def main():
         dev_inside["3ds/sonnis/sonnis.3dsx"] = threedsx(b"not available in this build Sonnis/1.2.3 (Nintendo 3DS) luma/dumps")
         check(problems("z.zip", zipped(dev_inside)) != [], "dev code inside the zip's 3dsx is caught")
         check(problems("z.zip", b"PK not a zip") != [], "broken zip is rejected")
+        # Truncated real-looking CIA headers fail cleanly, never with a traceback.
+        hdr = bytearray(0x2100)
+        struct.pack_into("<IHHIIIIQ", hdr, 0, 0x2020, 0, 0, 0, 0, 0x40, 0, 0x10)
+        for cut in (0x2020, 0x2040, 0x2080, 0x2100):
+            check(problems("a.cia", bytes(hdr[:cut])) != [], "truncated cia (%d bytes) is rejected" % cut)
         # Decompressor: hostile footers fail cleanly.
         for blob in [b"", b"\0" * 8, b"\xff" * 16, struct.pack("<II", 0xFF000010, 0x7FFFFFFF)]:
             try:
