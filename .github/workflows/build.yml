@@ -51,6 +51,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install the clang sanitizer runtime (only recommended by clang)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libclang-rt-18-dev
+
       - name: Unit, fake-speaker and log-server tests with clang
         run: make test CC=clang
 
