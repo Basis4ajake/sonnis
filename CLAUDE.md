@@ -58,8 +58,10 @@ Security
   thread that did not join is never freed. `tests/test_logserver.c` covers
   this.
 - Never log query strings or other track/account identifiers.
-- The SD card (FAT) has no file permissions, so files cannot be made
-  owner-only; keep what is written there minimal.
+- Create every file with `file_open_private()` (`source/file_util.h`, mode
+  0600) and folders with mode 0700. The SD card (FAT) ignores permissions,
+  so keep what is written there minimal; the modes matter for host builds
+  and code scanning.
 - Fix code-scanning findings rather than dismissing them.
 
 Repository hygiene (the repository is public)
