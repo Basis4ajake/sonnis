@@ -118,6 +118,9 @@ Tick every item before publishing the draft.
 **After publishing**
 
 - [ ] The *latest release* link in the README downloads the new ZIP.
+- [ ] Scanning the README's QR code with FBI installs the new `sonnis.cia`
+      (it uses `releases/latest/download/sonnis.cia`, so the asset name
+      must stay exactly `sonnis.cia`).
 - [ ] Watch new issues for a few days, especially hardware reports.
 
 ## Not automated (yet)

@@ -1,3 +1,5 @@
+<p align="center"><img src="meta/logo.png" alt="Sonnis logo: a red S wearing headphones, with the word Sonnis in colourful letters" width="512"></p>
+
 # Sonnis: a Sonos remote for Nintendo 2DS / 3DS
 
 Sonnis is a homebrew app that controls Sonos speakers over your local Wi-Fi.
@@ -49,6 +51,19 @@ No compiling needed.
 - **Same Wi-Fi as your speakers.** No Sonos account, cloud or phone is needed,
   and your speakers' setup isn't changed.
 
+**Quickest: scan the QR code with FBI**
+
+<img src="meta/install-qr.png" alt="QR code linking to the latest sonnis.cia" width="180" align="right">
+
+If you have [FBI](https://github.com/lifehackerhansol/FBI) installed, you
+don't need a PC or to take out the SD card:
+
+1. Connect the console to Wi-Fi.
+2. Open **FBI → Remote Install → Scan QR Code**.
+3. Point the camera at this code and confirm the install.
+
+Sonnis appears on the Home Menu. The code always fetches the newest release.
+
 **Option A: Homebrew Launcher (most people)**
 
 1. Download `sonnis-<version>.zip` from the
@@ -76,7 +91,8 @@ speakers, which usually takes a few seconds. If none are found, see
 
 - **Homebrew Launcher:** extract the newer ZIP over the old one, replacing
   `sonnis.3dsx`.
-- **CIA:** install the newer `sonnis.cia` over the old one.
+- **CIA:** scan the [QR code](#installing) again with FBI, or install the
+  newer `sonnis.cia` over the old one.
 
 Your settings, pinned rooms, saved speaker addresses and play history are
 kept: newer versions read older settings files.
@@ -348,3 +364,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#dev-builds).
 MIT, see [LICENSE](LICENSE). Third-party code, tools and assets are listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). "Sonos" is a trademark of
 Sonos, Inc.; "Nintendo 2DS" and "Nintendo 3DS" are trademarks of Nintendo.
+
+The logo, icon and banner are original artwork, drawn by `tools/make_art.py`.
+Their lettering uses the [Fredoka](https://github.com/hafontia/Fredoka-One)
+typeface (SIL Open Font License 1.1); the font itself isn't included.

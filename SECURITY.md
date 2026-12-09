@@ -2,14 +2,15 @@
 
 ## Supported versions
 
-Only the latest release receives fixes. Version 1.0.0 has known
+Only the latest release receives fixes. Versions 1.0.x have known
 security and reliability issues that 1.1.0 fixes. Sonnis is a hobby project; there are
 no long-term support branches.
 
 | Version | Supported |
 |---|---|
 | 1.1.x (latest) | yes |
-| 1.0.0 | no - please update to 1.1.0 or later |
+| 1.0.x | no - please update to 1.1.0 or later |
+| Dev builds (`make DEV=1`) | no - never published |
 
 ## Reporting a vulnerability
 
@@ -32,7 +33,8 @@ The full review is in [docs/AUDIT.md](docs/AUDIT.md). In short:
 ### Network exposure
 
 - Sonnis is a **client**. It talks to Sonos speakers on the local network over
-  plain HTTP (TCP 1400) and SSDP (UDP 1900). It contacts only IP addresses:
+  plain HTTP (TCP 1400) and SSDP (UDP 1900); when SSDP finds nothing, it
+  scans the local /24 subnet for port 1400. It contacts only IP addresses:
   speakers on the LAN, and any plain-http IP address that an album-art link
   from a speaker names (no DNS). It has no telemetry and no update check.
 - It listens on the network in exactly one situation: while the
@@ -103,4 +105,8 @@ check it.
   total, checked from the image header before decoding).
 - Workflows run with a read-only token; only the tag-triggered job that
   creates a *draft* release can write, and releases carry SHA-256 checksums.
+  A person reviews each draft and publishes it by hand.
+- The QR code in the README (`meta/install-qr.png`) points FBI at
+  `https://github.com/Basis4ajake/sonnis/releases/latest/download/sonnis.cia`,
+  so it always installs the newest published release from this repository.
   See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for licences.

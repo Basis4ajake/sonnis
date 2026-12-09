@@ -23,6 +23,26 @@ image locally.
 
 Details: `docs/TESTING.md`, `docs/RELEASE.md`, `CONTRIBUTING.md`.
 
+Art: `icon.png` (48x48), `meta/banner.png` (256x128) and `meta/logo.png`
+(README) are drawn by `tools/make_art.py` (Pillow, Playwright, the Fredoka
+font passed with `--font`); `meta/banner.wav` by `tools/make_banner.py`. The
+PNGs are committed so CI needs neither tool. Artwork must stay original: no
+Nintendo, Sonos or other third-party characters, logos or art.
+
+## Releasing
+
+1. Bump `VERSION` in the Makefile and write `release-notes/v<version>.md`.
+2. Push tag `v<version>`; CI creates a **draft** release with the assets.
+3. Review the draft (`docs/RELEASE.md` checklist) and publish it by hand.
+
+Keep the CIA asset named exactly **`sonnis.cia`** in every release. The
+README's QR code (`meta/install-qr.png`, made by `tools/make_qr.py`) and
+app-store listings use the `releases/latest/download/sonnis.cia` link, which
+breaks if the name changes. Keep `.3dsx` and `.cia` as separate assets too.
+
+Third-party catalogues that list the app may require AI-assisted development
+to be declared; this project's commits carry AI co-author trailers.
+
 ## Rules
 
 Architecture and behaviour
@@ -82,4 +102,5 @@ CI
   SHA; toolchain container pinned by digest; `tools/get_ctr_tools.sh` keeps
   verifying the commits it builds.
 
-Keep this file and `SECURITY.md` current when the code changes.
+Keep `README.md`, `ARCHITECTURE.md`, `SECURITY.md` and this file current when
+the code changes. Review the whole diff against these rules before pushing.
