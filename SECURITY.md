@@ -88,6 +88,9 @@ the card. `settings.ini` holds speaker IDs (derived from their MAC addresses)
 and IP addresses; `history.txt` holds what was played, including playback
 URIs; `debug.log` (rotated at 256 KB, one old copy kept as `debug.old.log`)
 holds network events. Review them before sharing them in a bug report.
+The app still asks for owner-only files (0600) and folders (0700) when it
+creates them (`source/file_util.h`); FAT ignores this, but the host tests
+check it.
 
 ### Supply chain
 

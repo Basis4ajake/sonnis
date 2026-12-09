@@ -392,6 +392,9 @@ static void dev_upload_framing(void)
 	CHECK(status_is(put("/sounds/QUIT.WAV", token, "RIFFQ", 5, NULL), "200"));
 	CHECK_INT(file_size("sdmc:/3ds/sonnis/sounds/quit.wav"), 5);
 	CHECK_INT(file_size("sdmc:/3ds/sonnis/sounds/QUIT.WAV"), -1);
+	// Uploads are created owner-only (mode bits matter on the host only).
+	struct stat up;
+	CHECK(stat("sdmc:/3ds/sonnis/sounds/quit.wav", &up) == 0 && (up.st_mode & 077) == 0);
 }
 
 static void dev_dumps(void)

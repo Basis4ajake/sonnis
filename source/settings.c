@@ -1,4 +1,6 @@
 #include "settings.h"
+
+#include "file_util.h"
 #include "xml_util.h"
 
 #include <stdio.h>
@@ -87,9 +89,9 @@ bool settings_load(settings_t *s)
 
 bool settings_save(const settings_t *s)
 {
-	mkdir("sdmc:/3ds", 0777);
-	mkdir(SETTINGS_DIR, 0777);
-	FILE *f = fopen(SETTINGS_PATH, "w");
+	mkdir("sdmc:/3ds", 0700);
+	mkdir(SETTINGS_DIR, 0700);
+	FILE *f = file_open_private(SETTINGS_PATH, false);
 	if (!f) return false;
 
 	fprintf(f, "# Sonnis settings. Safe to edit on a PC; unknown keys are ignored.\n\n");
@@ -194,9 +196,9 @@ void history_add(const lib_item_t *add)
 	lib_list_t old = { 0 };
 	history_load(&old);
 
-	mkdir("sdmc:/3ds", 0777);
-	mkdir(SETTINGS_DIR, 0777);
-	FILE *f = fopen(HISTORY_PATH, "w");
+	mkdir("sdmc:/3ds", 0700);
+	mkdir(SETTINGS_DIR, 0700);
+	FILE *f = file_open_private(HISTORY_PATH, false);
 	if (f) {
 		lib_item_t tmp;
 		lib_item_copy(&tmp, add);

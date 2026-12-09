@@ -19,6 +19,7 @@
 #include <strings.h>
 #include "sound.h"
 #include "http_parse.h"
+#include "file_util.h"
 
 #define LOG_PATH NETLOG_FILE
 #define MAX_SEND (128 * 1024) // tail of the file; plenty for debugging
@@ -339,7 +340,7 @@ static void receive_upload(int c, const char *dest, long len, const char *early,
 	if (early_n > len) { respond_text(c, "400 Bad Request", "body is longer than Content-Length\n"); return; }
 	char part[310]; // dest (< 300) + ".part"
 	snprintf(part, sizeof part, "%s.part", dest);
-	FILE *f = fopen(part, "wb");
+	FILE *f = file_open_private(part, false);
 	if (!f) { respond_text(c, "500 Internal Server Error", "cannot write to SD card\n"); return; }
 	long got = 0;
 	bool write_failed = false;

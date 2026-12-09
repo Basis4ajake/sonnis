@@ -1,5 +1,6 @@
 #include "netlog.h"
 
+#include "file_util.h"
 #include <3ds.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -44,9 +45,9 @@ void netlog_file_line(const char *line)
 {
 	// (The SD card's FAT file system has no permissions; the mode is ignored.)
 	LightLock_Lock(&file_lock);
-	mkdir("sdmc:/3ds", 0777);
-	mkdir("sdmc:/3ds/sonnis", 0777);
-	FILE *f = fopen(NETLOG_FILE, "a");
+	mkdir("sdmc:/3ds", 0700);
+	mkdir("sdmc:/3ds/sonnis", 0700);
+	FILE *f = file_open_private(NETLOG_FILE, true);
 	if (!f) { LightLock_Unlock(&file_lock); return; }
 	// Keep the log from growing forever: once it passes NETLOG_FILE_MAX it
 	// becomes the single ".old" file and a fresh one is started, so at most
@@ -57,7 +58,7 @@ void netlog_file_line(const char *line)
 		fclose(f);
 		remove(NETLOG_FILE_OLD); // FAT rename won't replace an existing file
 		rename(NETLOG_FILE, NETLOG_FILE_OLD);
-		f = fopen(NETLOG_FILE, "a");
+		f = file_open_private(NETLOG_FILE, true);
 		if (!f) { LightLock_Unlock(&file_lock); return; }
 	}
 	fprintf(f, "%s\n", line);

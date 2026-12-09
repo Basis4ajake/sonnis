@@ -658,6 +658,40 @@ static void log_concurrent(void)
 	CHECK(old > NETLOG_FILE_MAX && old <= NETLOG_FILE_MAX + 200);
 }
 
+static int file_mode(const char *path)
+{
+	struct stat st;
+	return stat(path, &st) == 0 ? (int)(st.st_mode & 0777) : -1;
+}
+
+static void files_owner_only(void)
+{
+	// Files the app creates are owner-only (the console's FAT ignores the
+	// mode; a host file system does not). umask 0 so the mode is the code's.
+	mode_t old_mask = umask(0);
+	mkdir("sdmc:", 0700);
+	mkdir("sdmc:/3ds", 0700);
+	mkdir(SETTINGS_DIR, 0700);
+	remove(SETTINGS_DIR "/settings.ini");
+	remove(SETTINGS_DIR "/history.txt");
+	remove(NETLOG_FILE);
+	settings_t st;
+	settings_defaults(&st);
+	CHECK(settings_save(&st));
+	CHECK_INT(file_mode(SETTINGS_DIR "/settings.ini"), 0600);
+	lib_item_t it = { .title = "Song", .subtitle = "Artist", .uri = "x-file-cifs://example/1.mp3" };
+	history_add(&it);
+	CHECK_INT(file_mode(SETTINGS_DIR "/history.txt"), 0600);
+	netlog_file_line("mode check");
+	CHECK_INT(file_mode(NETLOG_FILE), 0600);
+	// Saving again replaces the contents and keeps the mode.
+	CHECK(settings_save(&st));
+	CHECK_INT(file_mode(SETTINGS_DIR "/settings.ini"), 0600);
+	settings_t back;
+	CHECK(settings_load(&back));
+	umask(old_mask);
+}
+
 int main(void)
 {
 	// Everything the code writes goes under a fresh scratch directory.
@@ -667,6 +701,6 @@ int main(void)
 	RUN(http_complete_and_cut); RUN(http_bad_framing); RUN(http_size_caps); RUN(http_stalls);
 	RUN(http_request_line_guard); RUN(soap_retries); RUN(untrusted_numbers); RUN(browse_entry_cap);
 	RUN(album_art); RUN(history_cap); RUN(log_redaction); RUN(log_rotation);
-	RUN(log_concurrent);
+	RUN(log_concurrent); RUN(files_owner_only);
 	TEST_SUMMARY("net (fake speaker)");
 }
