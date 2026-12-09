@@ -423,9 +423,8 @@ never displayed, spoken or logged unless the user turns the setting on.
   feature tables, has no supported-hardware table, no known-limitations or
   upgrade section, and says "It should work on any 3DS-family console",
   which is an untested claim.
-- The README and the on-screen keyboard hint use `192.168.1.x` example
-  addresses. They are generic private-range examples, not real addresses, and
-  users need to recognise them; left as they are.
+- The README and the on-screen keyboard hint used `192.168.1.x` example
+  addresses; they now use the documentation range `192.0.2.x`.
 - The dev-build section correctly warns that uploads are unauthenticated.
 - `release-notes/v1.0.0.md` is accurate for v1.0.0.
 

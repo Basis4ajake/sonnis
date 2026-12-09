@@ -1593,7 +1593,7 @@ static void ask_speaker_ip(void)
 	char buf[20] = "";
 	swkbdInit(&kb, SWKBD_TYPE_NUMPAD, 2, 15);
 	swkbdSetNumpadKeys(&kb, L'.', 0);
-	swkbdSetHintText(&kb, "Speaker IP, e.g. 192.168.1.40");
+	swkbdSetHintText(&kb, "Speaker IP, e.g. 192.0.2.40");
 	swkbdSetValidation(&kb, SWKBD_NOTEMPTY_NOTBLANK, 0, 0);
 	if (swkbdInputText(&kb, buf, sizeof buf) != SWKBD_BUTTON_CONFIRM) return;
 	struct in_addr a;

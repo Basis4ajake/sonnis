@@ -2,13 +2,14 @@
 
 ## Supported versions
 
-Only the latest release receives fixes. Sonnis is a hobby project; there are
+Only the latest release receives fixes. Version 1.0.0 has known
+security and reliability issues that 1.1.0 fixes. Sonnis is a hobby project; there are
 no long-term support branches.
 
 | Version | Supported |
 |---|---|
-| latest release | yes |
-| anything older | no - please update |
+| 1.1.x (latest) | yes |
+| 1.0.0 | no - please update to 1.1.0 or later |
 
 ## Reporting a vulnerability
 

@@ -5,12 +5,14 @@ It uses the speakers' own UPnP/SOAP interface on port 1400, so it needs no
 account, no cloud and no phone. The top screen shows what's playing and the
 touch screen has the controls.
 
-Sonnis is a hobby project and is not affiliated with or endorsed by Sonos,
-Inc. or Nintendo.
+Sonnis is a hobby project. Sonos is a trademark of Sonos, Inc. Nintendo 2DS
+and 3DS are trademarks of Nintendo. Sonnis is not affiliated with or
+endorsed by either.
 
 - [Supported hardware](#supported-hardware)
 - [Installing](#installing) · [Updating](#updating) · [Uninstalling](#uninstalling)
 - [Controls](#controls) · [Features](#features) · [Known limitations](#known-limitations)
+- [Safety and privacy](#safety-and-privacy)
 - [Network setup & troubleshooting](#network-setup--troubleshooting)
 - [Reporting a problem](#reporting-a-problem)
 - [Personality and easter eggs](#personality-and-easter-eggs)
@@ -171,12 +173,46 @@ edit on a PC) and history to `sdmc:/3ds/sonnis/history.txt`.
 - **Network log sharing** is visible to every device on your Wi-Fi while
   that screen is open (see [Diagnosing problems](#diagnosing-problems)).
 
+## Safety and privacy
+
+Sonnis is small and keeps to itself. Here is what it does, in plain words.
+
+- **Who it talks to.** Only Sonos speakers on your own network (TCP port 1400
+  and SSDP discovery on UDP port 1900), plus album-art links that a speaker's
+  track information names. Those links are plain `http` and only work as
+  numeric IP addresses; Sonnis never looks up web names. There is no account,
+  no cloud service, no telemetry or analytics, and no update check.
+- **The network log page.** While the *Network log* screen is open, any
+  device on your Wi-Fi can read the log at `http://<console-ip>:8080/`. It
+  shows room names and speaker addresses. It is read-only and stops as soon
+  as you leave that screen.
+- **Files on the SD card.** Sonnis writes only inside `sdmc:/3ds/sonnis/`:
+  `settings.ini` (speaker IDs, which include the speaker's hardware (MAC)
+  address, and saved IP addresses), `history.txt` (what you played) and
+  `debug.log` (network events). An SD card has no access protection, so
+  anyone holding the card can read them. Don't post these files publicly.
+- **Sonos has no password on its local control.** By Sonos's design, any
+  device on the same network can already control the speakers, with or
+  without Sonnis; Sonnis doesn't change that. If you share your Wi-Fi with
+  devices you don't trust, put them on a guest network.
+- **Homebrew.** Running it needs custom firmware, which is your own choice
+  and risk. Sonnis doesn't modify system files, and you can delete it at any
+  time. It is provided as is, without warranty (MIT licence).
+- **Download from the right place.** Get Sonnis only from the official
+  [GitHub releases page](https://github.com/Basis4ajake/sonnis/releases) and
+  check your download against `SHA256SUMS.txt`. Never install a file named
+  `sonnis-dev`: development builds are not for normal use.
+
+Found a security problem? Please report it privately; see
+[SECURITY.md](SECURITY.md).
+
 ## Network setup & troubleshooting
 
 ### Requirements
 
 - The console and the Sonos speakers must be on the **same subnet** (for
-  example both on 192.168.1.x).
+  example, if the console is 192.0.2.25, the speakers should also start with
+  192.0.2.).
 - TCP port **1400** to the speakers and UDP **1900** multicast (SSDP) must be
   allowed.
 - The speakers can be on 5 GHz, but the two bands must be bridged on the same
