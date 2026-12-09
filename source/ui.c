@@ -1791,6 +1791,11 @@ static void netlog_input(const input_t *in)
 {
 	if ((in->down & KEY_B) || header_back_tapped(in)) { logserver_stop(); screen = SCR_SETTINGS; return; }
 	if ((in->down & KEY_X) || input_pressed_in(in, 40, 170, 240, 40)) netlog_clear();
+#ifdef SONNIS_DEV
+	// Uploads and crash dumps stay off until someone holding the console
+	// asks for them; each press makes a new token.
+	if ((in->down & KEY_Y) && logserver_running()) logserver_dev_arm();
+#endif
 }
 
 static void draw_netlog_bottom(const input_t *in, ctrl_state_t *st)
@@ -1808,7 +1813,14 @@ static void draw_netlog_bottom(const input_t *in, ctrl_state_t *st)
 		text(hits, BOT_W / 2.0f, 96, 12, C.muted, AL_CENTER, BOT_W - 40);
 		text(url, BOT_W / 2.0f, 116, 15, C.accent, AL_CENTER, BOT_W - 40);
 #ifdef SONNIS_DEV
-		text("Dev build: uploads on. Stops when you leave", BOT_W / 2.0f, 136, 11, C.muted, AL_CENTER, BOT_W - 40);
+		if (logserver_dev_armed()) {
+			char tok[LOGSERVER_TOKEN_LEN + 1], line[64];
+			logserver_dev_token(tok);
+			snprintf(line, sizeof line, "Dev uploads ON - token %s", tok);
+			text_plain(line, BOT_W / 2.0f, 136, 11, C.accent, AL_CENTER, BOT_W - 40);
+		} else {
+			text_plain("Dev build: press Y to allow uploads/dumps", BOT_W / 2.0f, 136, 11, C.muted, AL_CENTER, BOT_W - 40);
+		}
 #else
 		text("Stops when you leave this screen", BOT_W / 2.0f, 136, 11, C.muted, AL_CENTER, BOT_W - 40);
 #endif

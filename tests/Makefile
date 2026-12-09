@@ -21,7 +21,7 @@ S        = ../source
 export ASAN_OPTIONS  = abort_on_error=1:detect_leaks=1
 export UBSAN_OPTIONS = print_stacktrace=1:halt_on_error=1
 
-TESTS = xml http topology net
+TESTS = xml http topology net logserver_release logserver_dev
 
 .PHONY: all clean run language
 all: run language
@@ -34,6 +34,10 @@ language:
 	@sh check_language.sh
 
 COMPILE = $(CC) $(CFLAGS) $(SAN) $(CPPFLAGS)
+
+# Rebuild everything when any header (or this file) changes.
+HDRS = $(wildcard $(S)/*.h shim/*.h shim/3ds/*.h) test.h Makefile
+$(addprefix $(B)/test_,$(TESTS)): $(HDRS)
 
 $(B)/test_xml: test_xml.c $(S)/xml_util.c test.h | $(B)
 	$(COMPILE) -o $@ test_xml.c $(S)/xml_util.c $(LDLIBS)
@@ -50,6 +54,13 @@ NET_SRC = $(S)/sonos_http.c $(S)/sonos_player.c $(S)/sonos_library.c $(S)/albuma
           $(S)/settings.c $(S)/ui_theme.c $(S)/netlog.c $(S)/http_parse.c $(S)/xml_util.c shim/shim.c
 $(B)/test_net: test_net.c $(NET_SRC) test.h shim/3ds.h | $(B)
 	$(COMPILE) -o $@ test_net.c $(NET_SRC) $(LDLIBS)
+
+# The log server, once as in a release build and once as in a dev build.
+LOG_SRC = $(S)/logserver.c $(S)/netlog.c $(S)/http_parse.c $(S)/xml_util.c shim/shim.c
+$(B)/test_logserver_release: test_logserver.c $(LOG_SRC) test.h shim/3ds.h | $(B)
+	$(COMPILE) -DLOGSERVER_PORT=18080 -o $@ test_logserver.c $(LOG_SRC) $(LDLIBS)
+$(B)/test_logserver_dev: test_logserver.c $(LOG_SRC) test.h shim/3ds.h | $(B)
+	$(COMPILE) -DLOGSERVER_PORT=18081 -DSONNIS_DEV -DSONNIS_SOUND -o $@ test_logserver.c $(LOG_SRC) $(LDLIBS)
 
 $(B):
 	@mkdir -p $(B)
