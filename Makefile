@@ -2,6 +2,17 @@
 .SUFFIXES:
 #---------------------------------------------------------------------------------
 
+# `make test` runs the host test suite (tests/) with the PC's own compiler.
+# It needs no devkitARM, so it is handled before the toolchain check below.
+ifneq ($(filter test,$(MAKECMDGOALS)),)
+ifneq ($(MAKECMDGOALS),test)
+$(error run "make test" on its own, not together with other targets)
+endif
+.PHONY: test
+test:
+	@$(MAKE) --no-print-directory -C tests
+else
+
 ifeq ($(strip $(DEVKITARM)),)
 $(error "Please set DEVKITARM in your environment. export DEVKITARM=<path to>devkitARM")
 endif
@@ -287,3 +298,5 @@ endef
 #---------------------------------------------------------------------------------------
 endif
 #---------------------------------------------------------------------------------------
+
+endif # not "make test"
