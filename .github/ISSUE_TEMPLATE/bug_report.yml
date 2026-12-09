@@ -1,0 +1,70 @@
+name: Bug report
+description: Something in Sonnis doesn't work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Security problems:** please don't file them
+        here; use private vulnerability reporting (see SECURITY.md).
+
+        **Privacy:** this issue is public. Don't post real room or speaker
+        names, IP addresses, network names, `settings.ini` or `history.txt`.
+        If you attach `debug.log`, remove room names and addresses first.
+  - type: input
+    id: version
+    attributes:
+      label: Sonnis version
+      description: Settings, the "Sonnis" row (for example 1.1.0).
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How is it installed?
+      options:
+        - .3dsx (Homebrew Launcher)
+        - .cia (Home Menu)
+        - Built from source
+    validations:
+      required: true
+  - type: dropdown
+    id: model
+    attributes:
+      label: Console model
+      options:
+        - Nintendo 2DS (original)
+        - New Nintendo 2DS XL
+        - Nintendo 3DS (original)
+        - Nintendo 3DS XL
+        - New Nintendo 3DS
+        - New Nintendo 3DS XL
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Rooms
+        2. Select a room that is part of a group
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: network
+    attributes:
+      label: Network and speakers
+      description: Router or mesh system if known, number of rooms, whether speakers were found automatically. No names or addresses needed.
+  - type: textarea
+    id: log
+    attributes:
+      label: Network log (optional, with private details removed)
+      description: From START → Network log, or sdmc:/3ds/sonnis/debug.log.
+      render: text

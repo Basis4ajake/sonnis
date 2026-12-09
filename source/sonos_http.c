@@ -67,23 +67,6 @@ static volatile bool aborting;
 void net_abort_all(void) { aborting = true; }
 bool net_aborting(void) { return aborting; }
 
-const char *http_strerror(int err)
-{
-	switch (err) {
-	case HTTP_OK: return "OK";
-	case HTTP_ERR_SOCKET: return "socket error";
-	case HTTP_ERR_CONNECT: return "speaker unreachable";
-	case HTTP_ERR_TIMEOUT: return "speaker timed out";
-	case HTTP_ERR_IO: return "connection dropped";
-	case HTTP_ERR_PROTO: return "bad response";
-	case HTTP_ERR_NOMEM: return "out of memory";
-	case HTTP_ERR_TOOBIG: return "response too large";
-	case HTTP_ERR_STATUS: return "speaker rejected request";
-	case HTTP_ERR_ABORTED: return "cancelled";
-	default: return "unknown error";
-	}
-}
-
 static int last_connect_errno;
 static bool last_connect_timed_out;
 
@@ -169,33 +152,19 @@ static int send_all(int fd, const char *buf, size_t len)
 	return HTTP_OK;
 }
 
-// Decodes a chunked body in place. Returns the decoded length or -1.
-static long dechunk(char *body, size_t len)
-{
-	char *r = body, *w = body, *end = body + len;
-	while (r < end) {
-		char *eol = strstr(r, "\r\n");
-		if (!eol) return -1;
-		unsigned long n = strtoul(r, NULL, 16);
-		r = eol + 2;
-		if (n == 0) break;
-		// Compare lengths, not pointers: a huge (hostile) chunk size would wrap
-		// r + n past the 32-bit address space and slip under the check.
-		if (n > (unsigned long)(end - r)) n = (unsigned long)(end - r); // tolerate truncation
-		memmove(w, r, n);
-		w += n; r += n;
-		if (r + 2 <= end && r[0] == '\r') r += 2;
-	}
-	*w = 0;
-	return (long)(w - body);
-}
-
 int http_request(const char *ip, int port, const char *method, const char *path,
                  const char *extra_headers, const char *body, size_t body_len,
                  http_response_t *resp, size_t max_bytes, int timeout_ms)
 {
 	memset(resp, 0, sizeof *resp);
 	if (aborting) return HTTP_ERR_ABORTED;
+	// The path can come from a speaker (album-art URLs): never let it, or
+	// anything else, add lines to the request.
+	if (!http_line_safe(method) || !http_line_safe(path) || !http_line_safe(ip) ||
+	    port < 1 || port > 65535)
+		return HTTP_ERR_PROTO;
+	char logpath[96]; // query strings carry track/account ids: keep them out of the log
+	http_log_path(path, logpath, sizeof logpath);
 	int fd = connect_timeout(ip, port);
 	if (fd < 0) return aborting ? HTTP_ERR_ABORTED : fd;
 
@@ -204,7 +173,7 @@ int http_request(const char *ip, int port, const char *method, const char *path,
 	                  "%s %s HTTP/1.1\r\n"
 	                  "Host: %s:%d\r\n"
 	                  "Connection: close\r\n"
-	                  "User-Agent: Sonnis/1.0 (Nintendo 3DS)\r\n"
+	                  "User-Agent: Sonnis/" APP_VERSION " (Nintendo 3DS)\r\n"
 	                  "Content-Length: %u\r\n"
 	                  "%s\r\n",
 	                  method, path, ip, port, (unsigned)body_len, extra_headers ? extra_headers : "");
@@ -213,7 +182,7 @@ int http_request(const char *ip, int port, const char *method, const char *path,
 	int rc = send_all(fd, hdr, (size_t)hl);
 	if (rc == HTTP_OK && body_len) rc = send_all(fd, body, body_len);
 	if (rc != HTTP_OK) {
-		netlog("%s SEND-ERR %s e=%d", ip, path, errno);
+		netlog("%s SEND-ERR %s e=%d", ip, logpath, errno);
 		close(fd);
 		return rc;
 	}
@@ -252,19 +221,20 @@ int http_request(const char *ip, int port, const char *method, const char *path,
 		}
 		ssize_t n = recv(fd, buf + len, cap - len - 1, 0);
 		if (n < 0) { rc = HTTP_ERR_IO; recv_errno = errno; break; }
-		if (n == 0) { rc = HTTP_OK; break; } // server closed: response complete
+		if (n == 0) { // server closed: complete, unless it promised more body
+			rc = http_eof_result(len, header_len, content_len < LONG_MAX / 2 ? content_len : HTTP_LEN_NONE);
+			break;
+		}
 		len += (size_t)n;
 		t_last = osGetTime(); // timeout is per gap between packets
 		if (content_len < 0) {
 			buf[len] = 0;
-			char *he = strstr(buf, "\r\n\r\n");
-			if (he) {
-				header_len = (size_t)(he + 4 - buf);
-				*he = 0;
-				const char *cl = strcasestr(buf, "\r\nContent-Length:");
-				content_len = cl ? atol(cl + 17) : -2; // -2: no length, read to close
-				*he = '\r';
-				if (content_len == -2) content_len = LONG_MAX / 2;
+			if (http_headers_end(buf, &header_len)) {
+				content_len = http_content_length(buf, header_len);
+				if (content_len == HTTP_LEN_BAD) { rc = HTTP_ERR_PROTO; break; }
+				// Don't download what can't be kept anyway.
+				if (content_len >= 0 && (size_t)content_len > max_bytes) { rc = HTTP_ERR_TOOBIG; break; }
+				if (content_len == HTTP_LEN_NONE) content_len = LONG_MAX / 2; // read to close
 			}
 		}
 	}
@@ -275,34 +245,20 @@ int http_request(const char *ip, int port, const char *method, const char *path,
 	if (rc == HTTP_ERR_ABORTED) { free(buf); return rc; }
 	if (rc != HTTP_OK) {
 		netlog("%s %s %s after %dms got=%u e=%d", ip, rc == HTTP_ERR_TIMEOUT ? "TIMEOUT" : "RECV-ERR",
-		       path, (int)(osGetTime() - t_start), (unsigned)len, recv_errno);
+		       logpath, (int)(osGetTime() - t_start), (unsigned)len, recv_errno);
 		free(buf);
 		return rc;
 	}
 	buf[len] = 0;
 
-	// Status line + headers
-	char *hend = strstr(buf, "\r\n\r\n");
-	if (!hend || strncmp(buf, "HTTP/1.", 7) != 0) { free(buf); return HTTP_ERR_PROTO; }
-	resp->status = atoi(buf + 9);
-	*hend = 0;
-	bool chunked = false;
-	for (char *h = strstr(buf, "\r\n"); h; h = strstr(h + 2, "\r\n")) {
-		if (!strncasecmp(h + 2, "Transfer-Encoding:", 18) && strstr(h + 2, "chunked")) chunked = true;
-	}
-
-	char *bstart = hend + 4;
-	size_t blen = len - (size_t)(bstart - buf);
-	memmove(buf, bstart, blen);
-	buf[blen] = 0;
-	if (chunked) {
-		long d = dechunk(buf, blen);
-		if (d < 0) { free(buf); return HTTP_ERR_PROTO; }
-		blen = (size_t)d;
-	}
+	// Status line, headers, chunking: all in http_parse.c.
+	size_t blen = 0;
+	rc = http_finish_response(buf, len, &resp->status, &blen);
+	if (rc == HTTP_ERR_IO) netlog("%s CUT-SHORT %s got=%u", ip, logpath, (unsigned)len);
+	if (rc == HTTP_ERR_PROTO || rc == HTTP_ERR_IO) { free(buf); resp->status = 0; return rc; }
 	resp->body = buf;
 	resp->len = blen;
-	return (resp->status >= 200 && resp->status < 300) ? HTTP_OK : HTTP_ERR_STATUS;
+	return rc;
 }
 
 void http_response_free(http_response_t *r)
@@ -312,35 +268,7 @@ void http_response_free(http_response_t *r)
 	r->len = 0;
 }
 
-bool http_parse_url(const char *url, char *host, size_t host_cap, int *port,
-                    char *path, size_t path_cap)
-{
-	if (strncmp(url, "http://", 7) != 0) return false;
-	const char *h = url + 7;
-	const char *slash = strchr(h, '/');
-	const char *colon = strchr(h, ':');
-	if (colon && slash && colon > slash) colon = NULL;
-	const char *hend = colon ? colon : (slash ? slash : h + strlen(h));
-	str_copy_n(host, h, (size_t)(hend - h), host_cap);
-	*port = colon ? atoi(colon + 1) : 80;
-	str_copy(path, slash ? slash : "/", path_cap);
-	return host[0] != 0;
-}
-
-// Safe to repeat if we can't tell whether the speaker already ran it: these
-// set a state rather than step it. Next/Previous/queue edits are not.
 static int last_upnp_error;
-
-static bool idempotent(const char *action)
-{
-	// Repeating these after a lost reply would act twice (or, for the group
-	// changes, fail because the first attempt already worked).
-	static const char *unsafe[] = { "Next", "Previous", "AddURIToQueue", "RemoveTrackFromQueue",
-	                                "DelegateGroupCoordinationTo", "BecomeCoordinatorOfStandaloneGroup" };
-	for (size_t i = 0; i < sizeof unsafe / sizeof *unsafe; i++)
-		if (!strcmp(action, unsafe[i])) return false;
-	return true;
-}
 
 static int soap_once(const char *ip, const char *control_path, const char *service_type,
                      const char *action, const char *args_xml, http_response_t *resp,
@@ -367,11 +295,7 @@ static int soap_once(const char *ip, const char *control_path, const char *servi
 	int rc = http_request(ip, SONOS_PORT, "POST", control_path, headers, body, (size_t)n,
 	                      resp, 512 * 1024, 8000); // regrouping can take >4 s
 	free(body);
-	int code = 0;
-	if (rc == HTTP_ERR_STATUS && resp->body) {
-		char c[16];
-		if (xml_get(resp->body, "errorCode", c, sizeof c)) code = atoi(c);
-	}
+	int code = rc == HTTP_ERR_STATUS ? soap_fault_code(resp->body) : 0;
 	if (upnp_error) *upnp_error = code;
 	if (rc == HTTP_ERR_STATUS) netlog("%s %s -> HTTP %d upnp %d", ip, action, resp->status, code);
 	return rc;
@@ -389,9 +313,9 @@ int soap_call(const char *ip, const char *control_path, const char *service_type
 	//  - UPnP 701 "transition not available": the speaker is briefly busy
 	//    (switching source, regrouping) and accepts the same call a moment later.
 	// (Connect failures are already retried, with a pause, in connect_timeout.)
-	bool retry = ((rc == HTTP_ERR_TIMEOUT || rc == HTTP_ERR_IO) && idempotent(action)) ||
-	             (rc == HTTP_ERR_STATUS && err == 701);
-	if (retry && !aborting) {
+	// The policy itself lives in http_parse.c (soap_should_retry) so it can be
+	// unit-tested.
+	if (soap_should_retry(rc, err, action) && !aborting) {
 		http_response_free(resp);
 		svcSleepThread(rc == HTTP_ERR_STATUS ? 500 * 1000000LL : 200 * 1000000LL);
 		rc = soap_once(ip, control_path, service_type, action, args_xml, resp, &err);

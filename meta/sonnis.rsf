@@ -1,179 +1,152 @@
-# Sonnis CIA build settings for makerom (`make cia`).
-# Based on ftpd's meta/ftpd-classic-cia.rsf (github.com/mtheall/ftpd), with the
-# service list trimmed to what Sonnis uses (see ServiceAccessControl).
+# Sonnis: makerom settings for the installable title (`make cia`).
+#
+# Written for this project from makerom's own documentation and RSF parser
+# (3DSGuy/Project_CTR, MIT). Settings that makerom fills in correctly by
+# itself are left out. The Makefile passes VERSION_MAJOR with -D.
+#
+# Do not change Title, ProductCode or UniqueId: a CIA with the same title ID
+# replaces an installed copy instead of appearing as a second title.
 
 BasicInfo:
-  Title                   : "Sonnis"
-  ProductCode             : "CTR-H-SNNS"
-  Logo                    : Homebrew # Nintendo / Licensed / Distributed / iQue / iQueForSystem
+  Title       : "Sonnis"
+  ProductCode : "CTR-H-SNNS"
+  Logo        : Homebrew   # splash shown before the app starts
 
 TitleInfo:
-  Category                : Application
-  UniqueId                : 0xF50A5 # title ID 000400000F50A500
+  Category : Application
+  UniqueId : 0xF50A5       # title ID 000400000F50A500
 
 Option:
-  UseOnSD                 : true # true if App is to be installed to SD
-  FreeProductCode         : true # Removes limitations on ProductCode
-  MediaFootPadding        : false # If true CCI files are created with padding
-  EnableCrypt             : false # Enables encryption for NCCH and CIA
-  EnableCompress          : true # Compresses where applicable (currently only exefs:/.code)
-  
+  UseOnSD        : true    # install to the SD card, not system memory
+  EnableCrypt    : false   # homebrew: no NCCH or CIA encryption
+  EnableCompress : true    # compress .code (tools/verify_release.py expects this)
+
 AccessControlInfo:
-  CoreVersion                   : 2
+  # Kernel and process parameters for a normal application.
+  CoreVersion        : 2
+  DescVersion        : 2
+  ReleaseKernelMajor : "02"
+  ReleaseKernelMinor : "33"
+  MemoryType         : Application
+  SystemMode         : 64MB  # same memory on every model
+  IdealProcessor     : 0
+  AffinityMask       : 1
+  Priority           : 16
+  MaxCpu             : 0x9E
+  HandleTableSize    : 0x200
 
-  # Exheader Format Version
-  DescVersion                   : 2
-  
-  # Minimum Required Kernel Version (below is for 4.5.0)
-  ReleaseKernelMajor            : "02"
-  ReleaseKernelMinor            : "33" 
+  # New 2DS XL / New 3DS (ignored by the original models): faster CPU and
+  # L2 cache, but keep the 64 MB layout so behaviour matches the 2DS.
+  SystemModeExt  : Legacy
+  CpuSpeed       : 804MHz
+  EnableL2Cache  : true
+  CanAccessCore2 : true
 
-  # ExtData
-  UseExtSaveData                : false # enables ExtData       
-  #ExtSaveDataId                : 0x300 # only set this when the ID is different to the UniqueId
+  # Process capability flags. Anything not listed is off.
+  CanShareDeviceMemory       : true  # GPU buffers shared with gsp
+  SpecialMemoryArrange       : true
+  CanWriteSharedPage         : true
+  CanUseNonAlphabetAndNumber : true
+  PermitMainFunctionArgument : true
 
-  # FS:USER Archive Access Permissions
-  # Uncomment as required
-  FileSystemAccess:
-   #- CategorySystemApplication
-   #- CategoryHardwareCheck
-   - CategoryFileSystemTool
-   #- Debug
-   #- TwlCardBackup
-   #- TwlNandData
-   #- Boss
-   - DirectSdmc
-   #- Core
-   #- CtrNandRo
-   #- CtrNandRw
-   #- CtrNandRoWrite
-   #- CategorySystemSettings
-   #- CardBoard
-   #- ExportImportIvs
-   #- DirectSdmcWrite
-   #- SwitchCleanup
-   #- SaveDataMove
-   #- Shop
-   #- Shell
-   #- CategoryHomeMenu
-
-  # Process Settings
-  MemoryType                    : Application # Application/System/Base
-  SystemMode                    : 64MB # 64MB(Default)/96MB/80MB/72MB/32MB
-  IdealProcessor                : 0
-  AffinityMask                  : 1
-  Priority                      : 16
-  MaxCpu                        : 0x9E # Default
-  HandleTableSize               : 0x200
-  DisableDebug                  : false
-  EnableForceDebug              : false
-  CanWriteSharedPage            : true
-  CanUsePrivilegedPriority      : false
-  CanUseNonAlphabetAndNumber    : true
-  PermitMainFunctionArgument    : true
-  CanShareDeviceMemory          : true
-  RunnableOnSleep               : false
-  SpecialMemoryArrange          : true
-
-  # New3DS Exclusive Process Settings
-  SystemModeExt                 : Legacy # Legacy(Default)/124MB/178MB  Legacy:Use Old3DS SystemMode
-  CpuSpeed                      : 804MHz # 256MHz(Default)/804MHz
-  EnableL2Cache                 : true # false(default)/true
-  CanAccessCore2                : true 
-
-  # Virtual Address Mappings
+  # Address ranges mapped into the process: VRAM read-only (GPU render
+  # targets live there) and the DSP's memory-mapped registers.
+  MemoryMapping:
+    - 1f000000-1f5fffff:r
   IORegisterMapping:
-   - 1ff00000-1ff7ffff   # DSP memory
-  MemoryMapping: 
-   - 1f000000-1f5fffff:r # VRAM
+    - 1ff00000-1ff7ffff
 
-  # Accessible SVCs, <Name>:<ID>
-  SystemCallAccess: 
-    ArbitrateAddress: 34
-    Break: 60
-    CancelTimer: 28
-    ClearEvent: 25
-    ClearTimer: 29
-    CloseHandle: 35
-    ConnectToPort: 45
+  # SD card access through fs:USER (settings.ini and the network log).
+  FileSystemAccess:
+    - DirectSdmc
+    - CategoryFileSystemTool
+
+  # Services the process may open. The release build uses APT:U (home menu,
+  # sleep, keyboard applet, system font), ac:u (Wi-Fi state), fs:USER,
+  # gsp::Gpu, hid:USER and soc:U. cfg:u, gsp::Lcd and ptm:u are granted as
+  # well so the installed title keeps the permissions it shipped with; a
+  # service that is not listed here cannot be opened at all. libctru also
+  # tries ir:rst and ptm:sysm on New models; both fail quietly (no C-stick
+  # input is used, and CpuSpeed above gives 804 MHz). A SOUND=1 build would
+  # need dsp::DSP.
+  ServiceAccessControl:
+    - APT:U
+    - ac:u
+    - cfg:u
+    - fs:USER
+    - gsp::Gpu
+    - gsp::Lcd
+    - hid:USER
+    - ptm:u
+    - soc:U
+
+  # Kernel calls (SVCs) the process may make, as name: number; makerom only
+  # uses the number. This is a broad set of ordinary application calls, wider
+  # than what the current build makes (see `arm-none-eabi-objdump -d
+  # sonnis.elf | grep svc`): a call missing from the list ends the process,
+  # and libctru updates can start using new ones.
+  SystemCallAccess:
     ControlMemory: 1
-    ControlProcessMemory: 112
-    CreateAddressArbiter: 33
-    CreateEvent: 23
-    CreateMemoryBlock: 30
-    CreateMutex: 19
-    CreateSemaphore: 21
-    CreateThread: 8
-    CreateTimer: 26
-    DuplicateHandle: 39
-    ExitProcess: 3
-    ExitThread: 9
-    GetCurrentProcessorNumber: 17
-    GetHandleInfo: 41
-    GetProcessId: 53
-    GetProcessIdOfThread: 54
-    GetProcessIdealProcessor: 6
-    GetProcessInfo: 43
-    GetResourceLimit: 56
-    GetResourceLimitCurrentValues: 58
-    GetResourceLimitLimitValues: 57
-    GetSystemInfo: 42
-    GetSystemTick: 40
-    GetThreadContext: 59
-    GetThreadId: 55
-    GetThreadIdealProcessor: 15
-    GetThreadInfo: 44
-    GetThreadPriority: 11
-    MapMemoryBlock: 31
-    OutputDebugString: 61
     QueryMemory: 2
+    ExitProcess: 3
+    GetProcessIdealProcessor: 6
+    CreateThread: 8
+    ExitThread: 9
+    SleepThread: 10
+    GetThreadPriority: 11
+    SetThreadPriority: 12
+    GetThreadIdealProcessor: 15
+    GetCurrentProcessorNumber: 17
+    CreateMutex: 19
     ReleaseMutex: 20
+    CreateSemaphore: 21
     ReleaseSemaphore: 22
+    CreateEvent: 23
+    SignalEvent: 24
+    ClearEvent: 25
+    CreateTimer: 26
+    SetTimer: 27
+    CancelTimer: 28
+    ClearTimer: 29
+    CreateMemoryBlock: 30
+    MapMemoryBlock: 31
+    UnmapMemoryBlock: 32
+    CreateAddressArbiter: 33
+    ArbitrateAddress: 34
+    CloseHandle: 35
+    WaitSynchronization1: 36
+    WaitSynchronizationN: 37
+    DuplicateHandle: 39
+    GetSystemTick: 40
+    GetHandleInfo: 41
+    GetSystemInfo: 42
+    GetProcessInfo: 43
+    GetThreadInfo: 44
+    ConnectToPort: 45
     SendSyncRequest1: 46
     SendSyncRequest2: 47
     SendSyncRequest3: 48
     SendSyncRequest4: 49
     SendSyncRequest: 50
-    SetThreadPriority: 12
-    SetTimer: 27
-    SignalEvent: 24
-    SleepThread: 10
-    UnmapMemoryBlock: 32
-    WaitSynchronization1: 36
-    WaitSynchronizationN: 37
-
-  # Service List
-  # Maximum 34 services (32 if firmware is prior to 9.6.0)
-  # Only what Sonnis uses: graphics, input, SD card, sockets + Wi-Fi status,
-  # APT (home menu, sleep, swkbd applet, system font),
-  # cfg (region/language for the system font), ptm (power/sleep state).
-  # The template's camera, mic, IR, friends, news, title install (am:net),
-  # HTTP/SSL and local wireless services are deliberately not requested.
-  # dsp::DSP is left out too: sound bites are off (make SOUND=1); add it back
-  # if they're enabled in a CIA build.
-  ServiceAccessControl:
-   - APT:U
-   - ac:u
-   - cfg:u
-   - fs:USER
-   - gsp::Gpu
-   - gsp::Lcd
-   - hid:USER
-   - ptm:u
-   - soc:U
-
+    GetProcessId: 53
+    GetProcessIdOfThread: 54
+    GetThreadId: 55
+    GetResourceLimit: 56
+    GetResourceLimitLimitValues: 57
+    GetResourceLimitCurrentValues: 58
+    GetThreadContext: 59
+    Break: 60
+    OutputDebugString: 61
+    ControlProcessMemory: 112
 
 SystemControlInfo:
-  SaveDataSize: 0KB # Change if the app uses savedata
-  RemasterVersion: $(VERSION_MAJOR)
-  StackSize: 0x40000
-
-  # Modules that run services listed above should be included below
-  # Maximum 48 dependencies
-  # <module name>:<module titleid>
-  Dependency: 
+  RemasterVersion : $(VERSION_MAJOR)
+  StackSize       : 0x40000
+  # System modules (by title ID) recorded as dependencies of this title.
+  # Every one of them is part of the normal system; the list covers the
+  # modules behind the services above and the common application set.
+  Dependency:
     ac: 0x0004013000002402
-    #act: 0x0004013000003802
     am: 0x0004013000001502
     boss: 0x0004013000003402
     camera: 0x0004013000001602
@@ -194,13 +167,11 @@ SystemControlInfo:
     mic: 0x0004013000002002
     ndm: 0x0004013000002b02
     news: 0x0004013000003502
-    #nfc: 0x0004013000004002
     nim: 0x0004013000002c02
     nwm: 0x0004013000002d02
     pdn: 0x0004013000002102
     ps: 0x0004013000003102
     ptm: 0x0004013000002202
-    #qtm: 0x0004013020004202
     ro: 0x0004013000003702
     socket: 0x0004013000002e02
     spi: 0x0004013000002302

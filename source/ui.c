@@ -132,15 +132,24 @@ static void fit(const char *s, float px, float maxw, char *out, size_t cap)
 
 enum { AL_LEFT, AL_CENTER, AL_RIGHT };
 
-static float text(const char *s, float x, float y, float px, u32 color, int align, float maxw)
+// Draws s as-is, without the vocabulary filter: for the network log and
+// diagnostics, whose lines must be shown exactly as they were recorded.
+static float text_plain(const char *s, float x, float y, float px, u32 color, int align, float maxw)
 {
-	char vb[256], buf[256];
-	fit(vox(s, vb, sizeof vb), px, maxw, buf, sizeof buf);
+	char buf[256];
+	fit(s, px, maxw, buf, sizeof buf);
 	float w = font_measure(buf, px);
 	if (align == AL_CENTER) x -= w / 2;
 	else if (align == AL_RIGHT) x -= w;
 	font_draw(buf, x, y, px, color);
 	return w;
+}
+
+// UI text: goes through the vocabulary filter (a no-op in the default mode).
+static float text(const char *s, float x, float y, float px, u32 color, int align, float maxw)
+{
+	char vb[256];
+	return text_plain(vox(s, vb, sizeof vb), x, y, px, color, align, maxw);
 }
 
 // Two-line word wrap; second line is ellipsized. Returns lines used.
@@ -1584,7 +1593,7 @@ static void ask_speaker_ip(void)
 	char buf[20] = "";
 	swkbdInit(&kb, SWKBD_TYPE_NUMPAD, 2, 15);
 	swkbdSetNumpadKeys(&kb, L'.', 0);
-	swkbdSetHintText(&kb, "Speaker IP, e.g. 192.168.1.40");
+	swkbdSetHintText(&kb, "Speaker IP, e.g. 192.0.2.40");
 	swkbdSetValidation(&kb, SWKBD_NOTEMPTY_NOTBLANK, 0, 0);
 	if (swkbdInputText(&kb, buf, sizeof buf) != SWKBD_BUTTON_CONFIRM) return;
 	struct in_addr a;
@@ -1736,7 +1745,7 @@ static void draw_diag_top(ctrl_state_t *st)
 	text("Network diagnostics", 8, 3, 12, C.text, AL_LEFT, 0);
 	if (st->diag_running) text(spinner(), TOP_W - 8, 3, 12, C.accent, AL_RIGHT, 0);
 	for (int i = 0; i < st->diag_count; i++)
-		text(st->diag[i], 6, 24 + i * 12.0f, 11, C.text, AL_LEFT, TOP_W - 12);
+		text_plain(st->diag[i], 6, 24 + i * 12.0f, 11, C.text, AL_LEFT, TOP_W - 12);
 	if (st->diag_count == 0) text("Running...", 6, 24, 12, C.muted, AL_LEFT, 0);
 }
 
@@ -1775,13 +1784,18 @@ static void draw_netlog_top(void)
 	static char lines[NETLOG_LINES][NETLOG_WIDTH];
 	int n = netlog_copy(lines, NETLOG_LINES);
 	if (n == 0) text("No network errors so far.", 6, 26, 12, C.muted, AL_LEFT, 0);
-	for (int i = 0; i < n; i++) text(lines[i], 6, 23 + i * 12.0f, 11, C.text, AL_LEFT, TOP_W - 12);
+	for (int i = 0; i < n; i++) text_plain(lines[i], 6, 23 + i * 12.0f, 11, C.text, AL_LEFT, TOP_W - 12);
 }
 
 static void netlog_input(const input_t *in)
 {
 	if ((in->down & KEY_B) || header_back_tapped(in)) { logserver_stop(); screen = SCR_SETTINGS; return; }
 	if ((in->down & KEY_X) || input_pressed_in(in, 40, 170, 240, 40)) netlog_clear();
+#ifdef SONNIS_DEV
+	// Uploads and crash dumps stay off until someone holding the console
+	// asks for them; each press makes a new token.
+	if ((in->down & KEY_Y) && logserver_running()) logserver_dev_arm();
+#endif
 }
 
 static void draw_netlog_bottom(const input_t *in, ctrl_state_t *st)
@@ -1799,7 +1813,14 @@ static void draw_netlog_bottom(const input_t *in, ctrl_state_t *st)
 		text(hits, BOT_W / 2.0f, 96, 12, C.muted, AL_CENTER, BOT_W - 40);
 		text(url, BOT_W / 2.0f, 116, 15, C.accent, AL_CENTER, BOT_W - 40);
 #ifdef SONNIS_DEV
-		text("Dev build: uploads on. Stops when you leave", BOT_W / 2.0f, 136, 11, C.muted, AL_CENTER, BOT_W - 40);
+		if (logserver_dev_armed()) {
+			char tok[LOGSERVER_TOKEN_LEN + 1], line[64];
+			logserver_dev_token(tok);
+			snprintf(line, sizeof line, "Dev uploads ON - token %s", tok);
+			text_plain(line, BOT_W / 2.0f, 136, 11, C.accent, AL_CENTER, BOT_W - 40);
+		} else {
+			text_plain("Dev build: press Y to allow uploads/dumps", BOT_W / 2.0f, 136, 11, C.muted, AL_CENTER, BOT_W - 40);
+		}
 #else
 		text("Stops when you leave this screen", BOT_W / 2.0f, 136, 11, C.muted, AL_CENTER, BOT_W - 40);
 #endif

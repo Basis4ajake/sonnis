@@ -2,6 +2,17 @@
 .SUFFIXES:
 #---------------------------------------------------------------------------------
 
+# `make test` runs the host test suite (tests/) with the PC's own compiler.
+# It needs no devkitARM, so it is handled before the toolchain check below.
+ifneq ($(filter test,$(MAKECMDGOALS)),)
+ifneq ($(MAKECMDGOALS),test)
+$(error run "make test" on its own, not together with other targets)
+endif
+.PHONY: test
+test:
+	@$(MAKE) --no-print-directory -C tests
+else
+
 ifeq ($(strip $(DEVKITARM)),)
 $(error "Please set DEVKITARM in your environment. export DEVKITARM=<path to>devkitARM")
 endif
@@ -51,7 +62,7 @@ GFXBUILD	:=	$(BUILD)
 APP_TITLE	:=	Sonnis
 APP_DESCRIPTION	:=	Sonos remote for 2DS/3DS
 APP_AUTHOR	:=	Sonnis project
-VERSION		:=	1.0.1
+VERSION		:=	1.1.0
 ifeq ($(DEV),1)
 APP_TITLE	:=	Sonnis (dev)
 VERSION		:=	$(VERSION)-dev
@@ -172,7 +183,7 @@ ifneq ($(ROMFS),)
 	export _3DSXFLAGS += --romfs=$(CURDIR)/$(ROMFS)
 endif
 
-.PHONY: all clean cia dist print-version
+.PHONY: all clean cia dist print-version verify-release
 
 #---------------------------------------------------------------------------------
 all:
@@ -215,13 +226,18 @@ endif
 	@$(MAKE) --no-print-directory all
 	@rm -rf dist && mkdir -p dist/stage/3ds/sonnis
 	@cp $(TARGET).3dsx dist/stage/3ds/sonnis/
-	@cp README.md LICENSE dist/stage/
+	@cp README.md LICENSE THIRD_PARTY_NOTICES.md dist/stage/
 	@cd dist/stage && zip -qr ../sonnis-$(VERSION).zip .
 	@rm -rf dist/stage
 	@echo built ... dist/sonnis-$(VERSION).zip
 
 print-version:
 	@echo $(VERSION)
+
+# verify-release: checks the .3dsx, .cia and ZIP for dev-only or sound code
+# (tools/verify_release.py). Run after `make cia` and `make dist`.
+verify-release:
+	@python3 -I tools/verify_release.py --version $(VERSION) $(TARGET).3dsx $(TARGET).cia dist/sonnis-$(VERSION).zip
 
 
 #---------------------------------------------------------------------------------
@@ -287,3 +303,5 @@ endef
 #---------------------------------------------------------------------------------------
 endif
 #---------------------------------------------------------------------------------------
+
+endif # not "make test"

@@ -1,4 +1,6 @@
 #include "settings.h"
+
+#include "file_util.h"
 #include "xml_util.h"
 
 #include <stdio.h>
@@ -87,9 +89,9 @@ bool settings_load(settings_t *s)
 
 bool settings_save(const settings_t *s)
 {
-	mkdir("sdmc:/3ds", 0777);
-	mkdir(SETTINGS_DIR, 0777);
-	FILE *f = fopen(SETTINGS_PATH, "w");
+	mkdir("sdmc:/3ds", 0700);
+	mkdir(SETTINGS_DIR, 0700);
+	FILE *f = file_open_private(SETTINGS_PATH, false);
 	if (!f) return false;
 
 	fprintf(f, "# Sonnis settings. Safe to edit on a PC; unknown keys are ignored.\n\n");
@@ -164,7 +166,9 @@ void history_load(lib_list_t *out)
 	FILE *f = fopen(HISTORY_PATH, "r");
 	if (!f) return;
 	char *line = malloc(HISTORY_LINE_MAX);
-	while (line && fgets(line, HISTORY_LINE_MAX, f)) {
+	// At most MAX_HISTORY entries are ever written; don't load more than that
+	// from a hand-edited or damaged file.
+	while (line && out->count < MAX_HISTORY && fgets(line, HISTORY_LINE_MAX, f)) {
 		char *fields[4] = { 0 };
 		char *p = line;
 		for (int i = 0; i < 4 && p; i++) {
@@ -192,9 +196,9 @@ void history_add(const lib_item_t *add)
 	lib_list_t old = { 0 };
 	history_load(&old);
 
-	mkdir("sdmc:/3ds", 0777);
-	mkdir(SETTINGS_DIR, 0777);
-	FILE *f = fopen(HISTORY_PATH, "w");
+	mkdir("sdmc:/3ds", 0700);
+	mkdir(SETTINGS_DIR, 0700);
+	FILE *f = file_open_private(HISTORY_PATH, false);
 	if (f) {
 		lib_item_t tmp;
 		lib_item_copy(&tmp, add);

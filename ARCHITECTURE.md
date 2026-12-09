@@ -28,9 +28,10 @@ rule:
                 │     │ ◄─── ctrl_state() snapshot ───┤ album art               │◄── Sonos speakers
                 │     │       (LightLock)             └ discovery / rescan      │
                 │     ▼                                                         │
-  top screen ◄──│  citro2d ── GPU                     LOG SERVER THREAD         │◄─► PC: curl
-  bottom screen │                                     logserver.c :8080         │    (log, dumps,
-                │  sound.c ── DSP (ndsp)              (Network log screen only) │     uploads)
+  top screen ◄──│  citro2d ── GPU                     LOG SERVER THREAD         │◄─► PC browser/curl
+  bottom screen │                                     logserver.c :8080         │    (log; dev builds:
+                │  sound.c ── DSP (ndsp)              (Network log screen only) │     dumps, uploads
+                │                                                               │     with a token)
                 └───────────────────────────────────────────────────────────────┘
 ```
 
@@ -41,16 +42,18 @@ rule:
 | `main.c` | Startup and shutdown order, sleep/wake hook, the 60 fps loop |
 | **Networking** | |
 | `network.[ch]` | Socket service (`socInit`, 1 MB buffer), Wi-Fi status, local IP |
-| `sonos_http.[ch]` | HTTP/1.1 client plus SOAP envelope, timeouts, retries, abort flag |
-| `sonos_discovery.[ch]` | SSDP M-SEARCH, subnet scan, ZoneGroupTopology parsing |
+| `sonos_http.[ch]` | HTTP/1.1 client plus SOAP envelope: sockets, timeouts, retries, abort flag |
+| `http_parse.[ch]` | The pure half of the client: response framing, `Content-Length`, chunked decoding, URL parsing, request-line guard, retry policy. No sockets; unit-tested on a PC |
+| `sonos_discovery.[ch]` | SSDP M-SEARCH, subnet scan, fetching the topology |
+| `sonos_topology.c` | ZoneGroupTopology parsing (no sockets; unit-tested on a PC) |
 | `sonos_player.[ch]` | AVTransport, RenderingControl, GroupRenderingControl actions |
 | `sonos_library.[ch]` | ContentDirectory browsing, plus "play this item" routing |
 | `albumart.[ch]` | Art download, then JPEG/PNG decode (stb_image), then a 256×256 box-filter resize |
 | `xml_util.[ch]` | Tiny, low-allocation XML helpers: find, attribute, (un)escape |
 | `controller.[ch]` | **The worker:** command queue, polling, reconnects, shared state |
 | `diag.[ch]` | On-device network diagnostics (Settings → Network diagnostics) |
-| `netlog.[ch]` | Ring buffer of network events, mirrored to `debug.log` |
-| `logserver.[ch]` | Small HTTP server: log; dev builds add crash dumps and Wi-Fi install |
+| `netlog.[ch]` | Ring buffer of network events, mirrored to `debug.log` (rotated at 256 KB) |
+| `logserver.[ch]` | Small HTTP server: log; dev builds add token-protected crash dumps and Wi-Fi install |
 | **UI** | |
 | `ui.[ch]` | All screens, drawing primitives, effects, easter eggs |
 | `ui_theme.[ch]` | Theme presets, accents, HSV helper, accent cycling |
@@ -152,8 +155,24 @@ Topology parsing builds the room list:
 ### HTTP and SOAP (`sonos_http.c`)
 
 Every request is HTTP/1.1 with `Connection: close`. It reads until
-`Content-Length` and decodes chunked bodies. Several hard-won details from
-testing on real hardware:
+`Content-Length` and decodes chunked bodies. Everything that interprets the
+speaker's bytes lives in `http_parse.c`, which has no socket calls and is
+covered by the host tests (`docs/TESTING.md`):
+
+- `Content-Length` must be plain digits; a declared length above the
+  caller's cap fails at once.
+- A connection closed before the promised body (or before the headers)
+  arrived is a dropped connection, never a complete reply, so a repeatable
+  call is retried instead of parsing half a document.
+- Chunked encoding is recognised only on a `Transfer-Encoding` line; chunk
+  sizes saturate instead of overflowing and never reach past the buffer.
+- Method, path and host must not contain CR, LF or other control bytes,
+  and the port must be 1-65535. Album-art URLs come from speakers (and from
+  track metadata), so they could otherwise add lines to a request.
+- Request paths are logged without their query string, which can identify
+  tracks and streaming accounts.
+
+Several hard-won details from testing on real hardware:
 
 | Problem seen on the 2DS | Fix |
 |---|---|
@@ -163,7 +182,7 @@ testing on real hardware:
 | Speakers reset the connection right after a complete body | Treat as success once `Content-Length` bytes have arrived |
 | `bind()` to port 0 fails for UDP | SSDP sends without binding |
 
-**Retries.** `soap_call()` retries once, after 200–500 ms, on a timeout,
+**Retries.** `soap_call()` (policy in `soap_should_retry()`) retries once, after 200–500 ms, on a timeout,
 I/O error or UPnP 701 ("busy"). Actions that **aren't safe to repeat** never
 retry: `Next`, `Previous`, `AddURIToQueue`, `RemoveTrackFromQueue`,
 `DelegateGroupCoordinationTo`, `BecomeCoordinatorOfStandaloneGroup`. If the
@@ -213,7 +232,8 @@ service needs Sonos's cloud.
 
 The worker downloads `/getaa?...` (relative to the speaker) or a plain-HTTP
 URL. stb_image decodes it (JPEG/PNG only), then a box filter resizes it to
-256×256 RGBA and bumps `art_gen`. The UI notices the new generation and
+256×256 RGBA and bumps `art_gen`. Images larger than 2048 x 2048 pixels in
+total, or 4096 on either side, are refused before decoding, and replies are capped at 2 MB. The UI notices the new generation and
 copies the pixels into a GPU texture. GPU textures use 8×8 tiles with Morton
 (Z-order) inside each tile, so the copy swizzles the pixels into that layout.
 HTTPS art can't be fetched (no TLS) and shows a placeholder.
@@ -256,11 +276,16 @@ The Ozzy filter does two passes:
 1. **Table pass:** exact, prefix (`"Connecting to *"`) and suffix
    (`"*is busy - try again in a moment"`) matches. These rewrite the UI and
    the worker's toasts without touching the code that produces them.
-2. **Room pass:** every whole-word room name becomes "Fucking *Room*" or
-   "Bloody *Room*". The word is fixed per room by hashing the name, and longer
-   names are matched first.
+2. **Room pass:** every whole-word room name gets an expletive in front. The
+   word is fixed per room by hashing the name, and longer names are matched
+   first.
 
-Diagnostics and the network log skip the filter so error details stay exact.
+The filter is off by default; `vox()` then returns its argument untouched.
+Every explicit string lives in the table in `ozzy.c` and nowhere else, which
+`tests/check_language.sh` enforces.
+
+Diagnostics and the network log are drawn with `text_plain()`, which skips
+the filter, so error details stay exact.
 
 ### Themes and effects (`ui_theme.c`, `ui.c`)
 
@@ -356,25 +381,54 @@ On quit, Sonnis waits up to 5 s for the goodbye clip to finish.
 ## Log server (`logserver.c`)
 
 The log server is a small HTTP server on its own thread, **running only while
-START → Network log is open**:
+START → Network log is open**. It listens on TCP 8080 on every interface, so
+any device on the same Wi-Fi can reach it while that screen is open.
 
 | Request | Build | Does |
 |---|---|---|
 | `GET /` | all | Last 128 KB of `debug.log` |
-| `GET /dumps` | dev | Lists Luma3DS ARM11 crash dumps |
-| `GET /dump/<name>` | dev | Downloads one dump (name checked: no paths, no `..`) |
-| `PUT /install` | dev | Saves the body as `sdmc:/3ds/sonnis/sonnis.3dsx` (keeps a netloaded build) |
-| `PUT /sounds/<name>.wav` | dev + `SOUND=1` | Adds a sound bite |
+| `GET /dumps` | dev, armed, token | Lists Luma3DS ARM11 crash dumps |
+| `GET /dump/<name>` | dev, armed, token | Downloads one dump (only a name the dump folder lists, exactly; the path is built from the folder entry) |
+| `PUT /install` | dev, armed, token | Saves the body as `sdmc:/3ds/sonnis/sonnis.3dsx` (keeps a netloaded build) |
+| `PUT /sounds/<name>.wav` | dev + `SOUND=1`, armed, token | Adds a sound bite; only the event names (`start`, `eleven`, `bears`, `sharon`, `lastsong`, `quit`, `random1`..`random9`), saved under the built-in spelling |
 
-"dev" endpoints exist only in `make DEV=1` builds (`SONNIS_DEV` defined). They
-have no authentication, so release builds compile them out entirely and answer
-`not available in this build`; a settings toggle could be flipped back on.
+**Release builds** contain only `GET /`; the other requests are compiled out
+(`SONNIS_DEV` is not defined) and answer `not available in this build`. A
+settings toggle could be flipped back on, so it is a compile-time switch.
+`tools/verify_release.py` checks every release artifact for the dev code.
 
-Uploads write to `<file>.part` and rename only when every byte has arrived,
-so a dropped transfer never leaves a broken app. A partial upload is deleted
-and logged with the socket error. In practice, send with
-`curl --limit-rate 60k`. At full Wi-Fi speed the 2DS's SD writes fall behind
+**Dev builds** keep the dev endpoints **off** until the person holding the
+console presses **Y** on the Network log screen. That generates a random
+8-character token (from the system's random-number service) and shows it on
+the bottom screen. Every dev request must send it, as an `X-Sonnis-Token`
+header or a `?token=` query parameter. A wrong token is answered after a
+300 ms pause, five wrong tokens switch the endpoints off again, and the
+token is forgotten when the screen closes. Pressing Y again makes a new one.
+
+```sh
+curl --limit-rate 60k -H "X-Sonnis-Token: <token>" -T sonnis-dev.3dsx http://<2ds-ip>:8080/install
+```
+
+**No client can hold the server.** It serves one request at a time. The
+request head must fit in 1 KB and arrive within 3 s; sockets are
+non-blocking, and a client that stops reading (or stops sending an upload)
+is dropped after 5 s without progress (15 s for uploads, because the 2DS's
+SD writes stall at times). Every wait checks the stop flag at least every
+200 ms, so leaving the screen stops the server almost at once. If the thread
+still has not finished after 3 s, it is left alone rather than freed while
+running, and reaped the next time the screen opens.
+
+Uploads need a valid `Content-Length` of at most 8 MB. They are written to
+`<file>.part` and renamed only when every byte has arrived, so a dropped
+transfer never leaves a broken app. In practice, send with
+`curl --limit-rate 60k`: at full Wi-Fi speed the 2DS's SD writes fall behind
 and the transfer stalls.
+
+**What the log contains.** Connection errors and retries with speaker IP
+addresses, room names and request paths (never query strings), plus
+diagnostics output including the console's own IP. `debug.log` is rotated to
+`debug.old.log` at 256 KB, so at most about 512 KB is kept; only the current
+file is served.
 
 ## Startup and shutdown order (`main.c`)
 
@@ -398,17 +452,27 @@ sdmc:/3ds/sonnis/
   sonnis.3dsx     the app (Homebrew Launcher lists it)
   settings.ini    rooms, IPs, behaviour, look, vinyl, ozzy, party mode
   history.txt     "Recently Played" (started from this 2DS, max 15)
-  debug.log       network log (also served over Wi-Fi)
+  debug.log       network log (served over Wi-Fi while Network log is open)
+  debug.old.log   the previous log, once debug.log passed 256 KB
   sounds/*.wav    Ozzy sound bites (SOUND=1 builds only)
 sdmc:/3ds/dspfirm.cdc        DSP firmware (needed for sound)
-sdmc:/luma/dumps/arm11/      crash dumps (readable via the log server, dev builds)
+sdmc:/luma/dumps/arm11/      crash dumps (readable via the log server: dev builds, with the token)
 ```
 
 ## Debugging a crash
 
-1. With a dev build, open START → Network log on the 2DS, then
-   `curl http://<2ds-ip>:8080/dumps` and
-   `curl -O http://<2ds-ip>:8080/dump/<name>`.
+1. With a dev build, open START → Network log on the 2DS and press **Y**,
+   then, with the token shown on the bottom screen,
+   `curl -H "X-Sonnis-Token: <token>" http://<2ds-ip>:8080/dumps` and
+   `curl -H "X-Sonnis-Token: <token>" -O http://<2ds-ip>:8080/dump/<name>`.
 2. Keep each build's `sonnis.elf` (or `sonnis-dev.elf`) somewhere outside the
    repo; a dump can only be decoded with the exact ELF that crashed. Decode
    the dump's PC and LR with `arm-none-eabi-addr2line -e sonnis.elf -f -i <addr>`.
+
+## Testing
+
+The parsers and the client, topology, log-server and log-file code are
+tested on a PC with `make test` (sanitizers, a fake speaker on loopback,
+fuzz loops). See [docs/TESTING.md](docs/TESTING.md), and
+[docs/HARDWARE_TESTING.md](docs/HARDWARE_TESTING.md) for what needs a
+console.
