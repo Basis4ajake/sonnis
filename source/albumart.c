@@ -1,6 +1,7 @@
 #include "albumart.h"
 #include "sonos_http.h"
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -11,8 +12,11 @@
 #define STBI_NO_HDR
 // Covers are at most a few thousand pixels wide. Refusing anything larger
 // keeps a hostile image from asking for hundreds of MB, and keeps the integer
-// maths in the resampler below far away from overflow.
+// maths in the resampler below far away from overflow. The pixel cap keeps
+// the decoded RGBA image at 16 MB or less (4096 x 4096 would be 64 MB, the
+// whole RAM of an original 2DS).
 #define ART_MAX_DIM 4096
+#define ART_MAX_PIXELS (2048L * 2048L)
 #define STBI_MAX_DIMENSIONS ART_MAX_DIM
 #define STB_IMAGE_IMPLEMENTATION
 #include "third_party/stb_image.h"
@@ -36,11 +40,22 @@ u32 *albumart_fetch(const char *speaker_ip, const char *art_uri)
 		return NULL;
 	}
 
+	// Read the dimensions from the header first, before anything is decoded
+	// or allocated for the pixels.
 	int w, h, ch;
+	if (r.len > INT_MAX ||
+	    !stbi_info_from_memory((const stbi_uc *)r.body, (int)r.len, &w, &h, &ch) ||
+	    w < 1 || h < 1 || w > ART_MAX_DIM || h > ART_MAX_DIM || (long)w * h > ART_MAX_PIXELS) {
+		http_response_free(&r);
+		return NULL;
+	}
 	unsigned char *img = stbi_load_from_memory((const stbi_uc *)r.body, (int)r.len, &w, &h, &ch, 4);
 	http_response_free(&r);
 	if (!img) return NULL;
-	if (w < 1 || h < 1 || w > ART_MAX_DIM || h > ART_MAX_DIM) { stbi_image_free(img); return NULL; }
+	if (w < 1 || h < 1 || w > ART_MAX_DIM || h > ART_MAX_DIM || (long)w * h > ART_MAX_PIXELS) {
+		stbi_image_free(img);
+		return NULL;
+	}
 
 	u32 *out = malloc(ART_SIZE * ART_SIZE * 4);
 	if (!out) { stbi_image_free(img); return NULL; }

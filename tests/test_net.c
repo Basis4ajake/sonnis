@@ -420,6 +420,95 @@ static void serve_png(const unsigned char *png, size_t n)
 	fake_start(&s, 1);
 }
 
+// ---- a large but valid PNG, made at run time --------------------------------------
+// An all-black 8-bit greyscale image of w x h. The pixel data is all zero
+// bytes, which deflate (fixed Huffman codes) packs as runs of 258, so even
+// 2048 x 2048 is only ~26 KB.
+
+typedef struct { unsigned char *p; size_t n; u32 acc; int bits; } bitw_t;
+
+static void bw_put(bitw_t *b, u32 v, int n) // n bits, least significant first
+{
+	b->acc |= v << b->bits;
+	b->bits += n;
+	while (b->bits >= 8) { b->p[b->n++] = (unsigned char)b->acc; b->acc >>= 8; b->bits -= 8; }
+}
+
+static void bw_code(bitw_t *b, u32 code, int n) // a Huffman code, most significant bit first
+{
+	for (int i = n - 1; i >= 0; i--) bw_put(b, (code >> i) & 1, 1);
+}
+
+static u32 crc32_of(const unsigned char *p, size_t n)
+{
+	u32 c = 0xFFFFFFFFu;
+	for (size_t i = 0; i < n; i++) {
+		c ^= p[i];
+		for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1)));
+	}
+	return ~c;
+}
+
+static void put_be32(unsigned char *p, u32 v) { p[0] = v >> 24; p[1] = v >> 16; p[2] = v >> 8; p[3] = (unsigned char)v; }
+
+static size_t put_chunk(unsigned char *out, const char *type, const unsigned char *data, u32 n)
+{
+	put_be32(out, n);
+	memcpy(out + 4, type, 4);
+	if (n) memcpy(out + 8, data, n);
+	put_be32(out + 8 + n, crc32_of(out + 4, n + 4));
+	return 12 + (size_t)n;
+}
+
+static unsigned char *make_black_png(u32 w, u32 h, size_t *len)
+{
+	size_t raw = (size_t)h * (w + 1); // a filter byte (0) before each row
+	size_t zcap = raw / 258 * 2 + 1024;
+	unsigned char *z = calloc(1, zcap);
+	bitw_t b = { .p = z };
+	bw_put(&b, 0x78, 8); bw_put(&b, 0x01, 8);  // zlib header
+	bw_put(&b, 1, 1); bw_put(&b, 1, 2);         // final block, fixed Huffman
+	bw_code(&b, 0x30, 8);                       // literal 0
+	size_t left = raw - 1;
+	for (; left >= 258; left -= 258) { bw_code(&b, 0xC5, 8); bw_code(&b, 0, 5); } // length 258, distance 1
+	for (; left; left--) bw_code(&b, 0x30, 8);
+	bw_code(&b, 0, 7);                          // end of block
+	if (b.bits) bw_put(&b, 0, 8 - b.bits);
+	u32 a = 1, s = 0; // Adler-32 of `raw` zero bytes
+	for (size_t i = 0; i < raw; i++) { s = (s + a) % 65521; }
+	u32 adler = (s << 16) | a;
+	unsigned char tail[4]; put_be32(tail, adler);
+	memcpy(z + b.n, tail, 4); b.n += 4;
+
+	unsigned char *png = malloc(b.n + 64);
+	static const unsigned char sig[8] = { 0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a };
+	memcpy(png, sig, 8);
+	size_t n = 8;
+	unsigned char ihdr[13] = { 0 };
+	put_be32(ihdr, w); put_be32(ihdr + 4, h);
+	ihdr[8] = 8; // bit depth; colour type 0 (grey), no interlace
+	n += put_chunk(png + n, "IHDR", ihdr, 13);
+	n += put_chunk(png + n, "IDAT", z, (u32)b.n);
+	n += put_chunk(png + n, "IEND", NULL, 0);
+	free(z);
+	*len = n;
+	return png;
+}
+
+static char *png_reply;
+
+static void serve_big_png(u32 w, u32 h)
+{
+	size_t n;
+	unsigned char *png = make_black_png(w, h, &n);
+	png_reply = malloc(n + 128);
+	int hl = sprintf(png_reply, "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: %zu\r\n\r\n", n);
+	memcpy(png_reply + hl, png, n);
+	free(png);
+	script_t s = { .data = png_reply, .len = (size_t)hl + n };
+	fake_start(&s, 1);
+}
+
 static void album_art(void)
 {
 	serve_png(PNG_2X2, sizeof PNG_2X2);
@@ -437,6 +526,21 @@ static void album_art(void)
 	serve_png(big, sizeof big);
 	CHECK(albumart_fetch(IP, "/getaa?s=1&u=x") == NULL);
 	fake_stop();
+
+	// Within 4096 px per side but too many pixels in all: refused from the
+	// header, so a 4096 x 4096 cover can't take 64 MB to decode.
+	serve_big_png(2048, 2048); // the largest accepted
+	px = albumart_fetch(IP, "/getaa?s=1&u=big");
+	CHECK(px != NULL);
+	if (px) CHECK_INT(px[0], 0x000000FF); // black, opaque
+	free(px);
+	fake_stop(); free(png_reply);
+	serve_big_png(2049, 2048);
+	CHECK(albumart_fetch(IP, "/getaa?s=1&u=big") == NULL);
+	fake_stop(); free(png_reply);
+	serve_big_png(4096, 1100);
+	CHECK(albumart_fetch(IP, "/getaa?s=1&u=big") == NULL);
+	fake_stop(); free(png_reply);
 
 	// Not an image at all.
 	fake_one("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nJUNK");

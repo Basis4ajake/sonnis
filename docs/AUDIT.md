@@ -486,7 +486,7 @@ in the commit. Nothing here was re-tested on a console; see "Still open".
 | V4 | 3 s head deadline, 1 KB head cap, non-blocking sockets, 5 s stall limit, stop flag checked every 200 ms | `c7747cc` | `test_logserver.c` hostile clients |
 | V5 | Query strings removed from logged paths; `debug.log` rotated at 256 KB | `9bf577d`, `4da0aeb` | `tests/test_net.c` log redaction and rotation |
 | V6 | Short body, close before headers, or a chunked body without its final 0-size chunk = dropped connection (retried when safe). The chunked case was missed at first and fixed later | `9bf577d`, `31fd321`; chunked: "Treat a chunked reply without its final chunk as dropped" | `test_http.c` (dechunk and finish cases), `test_net.c` (cut-off chunked reply, SOAP retry) |
-| V7 | Album art limited to 4096 px per side | `31fd321` | `test_net.c` oversized PNG |
+| V7 | Album art limited to 4096 px per side and 2048 x 2048 pixels in all, checked from the header before decoding (the pixel cap came later) | `31fd321`; pixel cap: "Cap album art at 2048 x 2048 pixels before decoding" | `test_net.c` oversized PNG, generated 2048 x 2048 / 2049 x 2048 / 4096 x 1100 PNGs |
 | V8 | Control characters rejected in method, path and host; port range checked | `9bf577d` | `test_http.c`, `test_net.c`, `test_topology.c` |
 | V9 | Browse takes at most the requested number of entries | `31fd321` | `test_net.c` stuffed browse reply |
 | V10 | `xml_attr` look-behind bounded | `257c7df` | `test_xml.c` |
