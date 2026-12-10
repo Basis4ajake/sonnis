@@ -15,7 +15,12 @@ make cia           # sonnis.cia (run `sh tools/get_ctr_tools.sh` once first)
 make dist          # dist/sonnis-<version>.zip
 make verify-release   # tools/verify_release.py on the .3dsx, .cia and ZIP
 make -C tests fuzz    # longer randomized parser fuzzing (seed printed)
+python3 tools/serve_test.py sonnis.cia   # install a local build on a 3DS by QR code (FBI)
 ```
+
+Test builds on a console are installed by QR code with FBI: push a tag
+`test-<short-commit>` for a public test pre-release, or serve a local build
+with `tools/serve_test.py`. See `docs/HARDWARE_TESTING.md`.
 
 Run `make clean` when toggling `SOUND=1`. CI uses the `devkitpro/devkitarm`
 container pinned by digest in `.github/workflows/build.yml`; use the same
@@ -35,7 +40,8 @@ Nintendo, Sonos or other third-party characters, logos or art.
 2. Push tag `v<version>`; CI creates a **draft** release with the assets.
 3. Review the draft (`docs/RELEASE.md` checklist) and publish it by hand.
 
-Keep the CIA asset named exactly **`sonnis.cia`** in every release. The
+Keep the CIA asset named exactly **`sonnis.cia`** in every release and test
+pre-release. The
 README's QR code (`meta/install-qr.png`, made by `tools/make_qr.py`) and
 app-store listings use the `releases/latest/download/sonnis.cia` link, which
 breaks if the name changes. Keep `.3dsx` and `.cia` as separate assets too.

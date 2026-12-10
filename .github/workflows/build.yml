@@ -7,13 +7,16 @@ name: Build
 #     release artifact (.3dsx, .cia, ZIP).
 # Tag vX.Y.Z: additionally create a *draft* GitHub Release with the ZIP,
 # .3dsx, .cia and SHA-256 checksums, so the notes can be reviewed first.
+# Tag test-*: a *pre-release* with the same files, for installing a test
+# build by QR code (docs/HARDWARE_TESTING.md). Pre-releases are never
+# "latest", so the README's QR code keeps installing the real release.
 #
 # Every action is pinned to a full commit SHA (the comment names the
 # release); Dependabot (.github/dependabot.yml) proposes updates.
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v*', 'test-*']
   pull_request:
   workflow_dispatch:
 
@@ -149,3 +152,45 @@ jobs:
             --title "Sonnis $GITHUB_REF_NAME" \
             --notes-file "release-notes/$GITHUB_REF_NAME.md" \
             --draft
+
+  test-release:
+    needs: [host-tests, host-tests-clang, build]
+    if: startsWith(github.ref, 'refs/tags/test-')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # create the pre-release; nothing else
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sonnis-release
+          path: out
+
+      - name: Check the downloaded artifacts again and write checksums
+        run: |
+          python3 -I tools/verify_release.py out/sonnis.3dsx out/sonnis.cia out/dist/*.zip
+          cp out/dist/*.zip out/sonnis.3dsx out/sonnis.cia .
+          sha256sum sonnis-*.zip sonnis.3dsx sonnis.cia > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create test pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s\n' \
+            "Test build of commit $GITHUB_SHA, for checking on a console before a release." \
+            "Not for general use: install the latest regular release instead." \
+            "" \
+            "Install by QR code: FBI -> Remote Install -> Scan QR Code, with a code for" \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/sonnis.cia" \
+            > notes.md
+          gh release create "$GITHUB_REF_NAME" sonnis-*.zip sonnis.3dsx sonnis.cia SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Test build $GITHUB_REF_NAME" \
+            --notes-file notes.md \
+            --prerelease --latest=false

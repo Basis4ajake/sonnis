@@ -34,6 +34,28 @@ one in the README together.
 | Audio | Same DSP. | Only matters for `SOUND=1` dev builds. |
 | Homebrew entry | Same Luma3DS + Homebrew Launcher on all models. | No difference expected. |
 
+## Installing a test build by QR code
+
+Test builds are installed the same way as releases: FBI → **Remote Install
+→ Scan QR Code**.
+
+- **Public test pre-release.** Pushing a tag `test-<short-commit>` (for
+  example `test-f272657`) makes CI build, check and publish a GitHub
+  *pre-release* with `sonnis.cia`. Its link is
+  `https://github.com/Basis4ajake/sonnis/releases/download/<tag>/sonnis.cia`;
+  make a QR code for it with
+  `python3 tools/make_qr.py --url <link> --out test-qr.png` and scan it.
+  Pre-releases are never "latest", so the README's QR code still installs
+  the newest regular release. Delete old test pre-releases (and their tags)
+  once they are no longer needed.
+- **A build on your own computer.** Run
+  `python3 tools/serve_test.py sonnis.cia` on a computer on the same Wi-Fi
+  as the console. It shows a QR code; scan it with FBI. The server stops
+  after the download, or after ten minutes. Nothing is uploaded anywhere.
+
+Installing a test CIA replaces the installed Sonnis; settings are kept.
+Reinstall the latest release the same way afterwards if you want to go back.
+
 ## Tester checklist
 
 Use the latest release (`sonnis.3dsx` through the Homebrew Launcher, or

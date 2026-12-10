@@ -48,6 +48,13 @@ The full review is in [docs/AUDIT.md](docs/AUDIT.md). In short:
   hang the app.
 - UPnP has no authentication. Any device on your network can pretend to be a
   speaker, so everything a "speaker" sends is treated as untrusted.
+- Developer tools, not part of the app: `tools/serve_test.py` serves one
+  test `.cia` from a PC to the local network so FBI can install it by QR
+  code. It serves only that file, at a random path, with a size cap and a
+  per-client timeout, answers everything else with 404, and stops after
+  one complete download or ten minutes. Test pre-releases (tags `test-*`)
+  are public GitHub pre-releases built and checked by CI exactly like
+  releases, and never marked "latest".
 
 ### Untrusted input
 
