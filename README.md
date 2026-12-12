@@ -126,7 +126,7 @@ docker run --rm -u $(id -u):$(id -g) -v "$PWD":/src -w /src devkitpro/devkitarm 
 
 The output is `sonnis.3dsx` (with an embedded SMDH icon/title). `make clean` removes build files.
 
-**Dev builds.** `make DEV=1` builds `sonnis-dev.3dsx` (version `1.0.1-dev`, in
+**Dev builds.** `make DEV=1` builds `sonnis-dev.3dsx` (version `1.0.2-dev`, in
 `build-dev/`). It adds Wi-Fi uploads (`PUT /install`)
 and Luma crash-dump downloads (`/dumps`) to the Network log screen's web server.
 These have no authentication, so anyone on the same Wi-Fi could replace the app
