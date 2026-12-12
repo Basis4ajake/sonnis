@@ -12,6 +12,7 @@
 #include "sonos_discovery.h"
 #include "sonos_library.h"
 #include "sonos_player.h"
+#include "update_ver.h"
 
 typedef enum {
 	CMD_DISCOVER,
@@ -79,7 +80,7 @@ typedef struct {
 
 	// update check (Settings > Check for updates); never runs on its own
 	upd_state_t upd_state;
-	char upd_tag[24];      // latest release tag when upd_state == UPD_AVAILABLE
+	char upd_tag[UPDATE_TAG_MAX]; // latest release tag when upd_state == UPD_AVAILABLE
 
 	// transient message for the user
 	char toast[128];

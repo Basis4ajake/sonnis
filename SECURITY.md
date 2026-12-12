@@ -52,6 +52,8 @@ bounded before copying or allocating:
 - Album art downloads, decoded by the bundled `stb_image` (JPEG and PNG only)
   and resized to a fixed size.
 - Requests to the log server.
+- The GitHub release JSON fetched by **Check for updates** (read into a
+  fixed 16 KB buffer; only a strict `vN.N.N` tag is accepted).
 - `settings.ini` and `history.txt` on the SD card, which users may edit.
 
 ### Release builds and distribution

@@ -51,6 +51,8 @@ rule:
 | `diag.[ch]` | On-device network diagnostics (Settings → Network diagnostics) |
 | `netlog.[ch]` | Ring buffer of network events, mirrored to `debug.log` |
 | `logserver.[ch]` | Small HTTP server: log; dev builds add crash dumps and Wi-Fi install |
+| `update.[ch]` | Settings → Check for updates: one HTTPS GET to GitHub via the system's `httpc` |
+| `update_ver.[ch]` | Release-tag extraction and version compare (pure C, tested on a PC) |
 | **UI** | |
 | `ui.[ch]` | All screens, drawing primitives, effects, easter eggs |
 | `ui_theme.[ch]` | Theme presets, accents, HSV helper, accent cycling |

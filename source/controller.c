@@ -65,7 +65,15 @@ void ctrl_toast(bool err, const char *fmt, ...)
 void ctrl_send(cmd_type_t type, int a, int b, const char *s)
 {
 	ctrl_lock();
+	if (type == CMD_CHECK_UPDATE) {
+		// One pending check is enough: repeated presses would each hit GitHub's
+		// unauthenticated rate limit (60 an hour per IP).
+		for (int i = 0; i < q_len; i++)
+			if (queue[(q_head + i) % QUEUE_LEN].type == CMD_CHECK_UPDATE) { ctrl_unlock(); return; }
+	}
 	if (q_len == QUEUE_LEN) { // drop the oldest; the user is mashing buttons
+		// A dropped update check would otherwise leave the row on "Checking...".
+		if (queue[q_head].type == CMD_CHECK_UPDATE && st.upd_state == UPD_CHECKING) st.upd_state = UPD_FAILED;
 		q_head = (q_head + 1) % QUEUE_LEN;
 		q_len--;
 	}
