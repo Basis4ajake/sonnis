@@ -22,7 +22,7 @@ S        = ../source
 export ASAN_OPTIONS  = abort_on_error=1:detect_leaks=1
 export UBSAN_OPTIONS = print_stacktrace=1:halt_on_error=1
 
-TESTS = xml http topology ozzy net logserver_release logserver_dev
+TESTS = xml http topology ozzy update_ver net logserver_release logserver_dev
 
 .PHONY: all clean run language fuzz release-tool
 all: run language release-tool
@@ -61,6 +61,9 @@ $(B)/test_http: test_http.c $(S)/http_parse.c $(S)/xml_util.c test.h | $(B)
 
 $(B)/test_topology: test_topology.c $(S)/sonos_topology.c $(S)/http_parse.c $(S)/xml_util.c test.h | $(B)
 	$(COMPILE) -o $@ test_topology.c $(S)/sonos_topology.c $(S)/http_parse.c $(S)/xml_util.c $(LDLIBS)
+
+$(B)/test_update_ver: test_update_ver.c $(S)/update_ver.c | $(B)
+	$(COMPILE) -o $@ test_update_ver.c $(S)/update_ver.c $(LDLIBS)
 
 # ozzy.c is #included by the test (to walk its private table).
 $(B)/test_ozzy: test_ozzy.c $(S)/ozzy.c test.h | $(B)

@@ -89,6 +89,11 @@ speakers, which usually takes a few seconds. If none are found, see
 
 ## Updating
 
+**Is there a new version?** Open **START → Settings → Check for updates**.
+Sonnis asks GitHub for the latest release and shows "Up to date" or the new
+version number. It only checks when you ask, and it doesn't download or
+install anything itself. (1.0.1 and older don't have this button.)
+
 - **Homebrew Launcher:** extract the newer ZIP over the old one, replacing
   `sonnis.3dsx`.
 - **CIA:** scan the [QR code](#installing) again with FBI, or install the
@@ -131,7 +136,7 @@ opening it.
 | Rooms | Room list with availability, select room, join/leave groups (leaders hand off cleanly), pin favourite rooms |
 | Personalize | 8 theme presets (incl. an animated tie-dye theme), 8 accent colours, per-colour hex overrides, clock format, volume step, square or spinning-vinyl album art |
 | Song effects | Animated scenes on both screens that follow the artist (see [easter eggs](#personality-and-easter-eggs)) |
-| Tools | Network diagnostics, and a network log you can also read from a PC browser |
+| Tools | Network diagnostics, a network log you can also read from a PC browser, and **Check for updates** |
 | Persistence | Last room, pinned rooms, manual IPs, look & behaviour, play history |
 
 ### What needs the cloud (and why it's marked in the app)
@@ -196,8 +201,12 @@ Sonnis is small and keeps to itself. Here is what it does, in plain words.
 - **Who it talks to.** Only Sonos speakers on your own network (TCP port 1400
   and SSDP discovery on UDP port 1900), plus album-art links that a speaker's
   track information names. Those links are plain `http` and only work as
-  numeric IP addresses; Sonnis never looks up web names. There is no account,
-  no cloud service, no telemetry or analytics, and no update check.
+  numeric IP addresses; Sonnis never looks up web names for them. There is
+  no account, no cloud service and no telemetry or analytics.
+- **Check for updates.** The one exception: when you pick **Settings →
+  Check for updates**, Sonnis asks GitHub (over HTTPS) which version is the
+  latest. Only the version number is read; nothing is downloaded. It never
+  checks on its own.
 - **The network log page.** While the *Network log* screen is open, any
   device on your Wi-Fi can read the log at `http://<console-ip>:8080/`. It
   shows room names and speaker addresses. It is read-only and stops as soon

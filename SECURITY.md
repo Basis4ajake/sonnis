@@ -34,9 +34,18 @@ The full review is in [docs/AUDIT.md](docs/AUDIT.md). In short:
 
 - Sonnis is a **client**. It talks to Sonos speakers on the local network over
   plain HTTP (TCP 1400) and SSDP (UDP 1900); when SSDP finds nothing, it
-  scans the local /24 subnet for port 1400. It contacts only IP addresses:
-  speakers on the LAN, and any plain-http IP address that an album-art link
-  from a speaker names (no DNS). It has no telemetry and no update check.
+  scans the local /24 subnet for port 1400. For speakers it contacts only IP
+  addresses: speakers on the LAN, and any plain-http IP address that an
+  album-art link from a speaker names (no DNS). It has no telemetry.
+- The one internet request is **Settings → Check for updates**, and only
+  when the user picks it: one HTTPS GET to
+  `api.github.com/repos/Basis4ajake/sonnis/releases/latest`, made through the
+  console's own HTTP service, which resolves the name and does the TLS and
+  certificate checking (verification is never disabled). Nothing is sent but
+  the request itself. The reply is read into a fixed 16 KB buffer; only
+  `tag_name` is used, and only if it is a plain `vMAJOR.MINOR.PATCH` tag. It
+  is compared with the running version and shown in Settings. **Nothing is
+  downloaded, installed or executed.**
 - It listens on the network in exactly one situation: while the
   **Network log** screen is open, a small HTTP server on TCP port 8080 serves
   the last 128 KB of the app's own debug log, read-only, to anyone on the
@@ -52,8 +61,8 @@ The full review is in [docs/AUDIT.md](docs/AUDIT.md). In short:
 ### Untrusted input
 
 Everything read from the network or from the SD card is length-checked and
-size-capped: HTTP responses, XML, album-art images, settings and history
-files. These parsers are covered by host tests that run under
+size-capped: HTTP responses, XML, album-art images, the update check's
+GitHub reply, settings and history files. These parsers are covered by host tests that run under
 AddressSanitizer and UndefinedBehaviorSanitizer (see
 [docs/TESTING.md](docs/TESTING.md)).
 
