@@ -1176,6 +1176,8 @@ static void now_input(const input_t *in)
 	// through the song; letting go seeks there.
 	if (g_settings.vinyl) {
 		int dir = (in->held & KEY_CPAD_RIGHT) ? 1 : (in->held & KEY_CPAD_LEFT) ? -1 : 0;
+		bool do_seek = false;
+		int seek_to = 0;
 		ctrl_lock();
 		ctrl_state_t *st = ctrl_state();
 		int dur = st->track.duration_s;
@@ -1190,9 +1192,13 @@ static void now_input(const input_t *in)
 			scrubbing = false;
 			st->track.elapsed_s = (int)scrub_pos; // optimistic; the next poll corrects it
 			st->track_tick = osGetTime();
-			ctrl_send(CMD_SEEK, (int)scrub_pos, 0, NULL);
+			do_seek = true;
+			seek_to = (int)scrub_pos;
 		}
 		ctrl_unlock();
+		// ctrl_send takes the (non-recursive) lock itself, so it must be
+		// called after unlocking or the UI thread deadlocks.
+		if (do_seek) ctrl_send(CMD_SEEK, seek_to, 0, NULL);
 	}
 
 	if (input_pressed_in(in, 78 - 28, 59 - 28, 56, 56)) ctrl_send(CMD_PREV, 0, 0, NULL);
