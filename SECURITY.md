@@ -21,11 +21,19 @@ crafted network response or file that triggers the problem is very helpful.
 ## Security-relevant design
 
 ### Network exposure
-- **Outbound, local network only.** Sonnis talks plain HTTP (UPnP/SOAP) to
+- **Outbound, local network.** Sonnis talks plain HTTP (UPnP/SOAP) to
   Sonos speakers on TCP port 1400, sends SSDP discovery on UDP 1900
   multicast, and, when SSDP finds nothing, scans the local /24 subnet for
-  port 1400. It has no TLS, contacts no internet service and uses no
-  accounts or credentials.
+  port 1400. Speaker traffic has no TLS and uses no accounts or credentials.
+- **Outbound, internet: the update check, only when asked.** **Settings →
+  Check for updates** makes one HTTPS GET to
+  `api.github.com/repos/Basis4ajake/sonnis/releases/latest`, through the
+  console's own HTTP service, which does the TLS and certificate checking
+  (verification is never disabled). Nothing is sent but the request itself.
+  The reply is read into a fixed 16 KB buffer and only the `tag_name` is
+  used, and only if it is a plain `vMAJOR.MINOR.PATCH` tag; the result is
+  compared with the running version and shown in Settings. **Nothing is
+  downloaded, installed or executed**, and the app never checks on its own.
 - **Inbound: the log server.** While **START → Network log** is open, the
   app listens on TCP port 8080. Release builds serve only the read-only
   network log. The server stops when the screen closes.

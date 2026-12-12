@@ -30,7 +30,10 @@ typedef enum {
 	CMD_LEAVE,           // s = uuid of room that should become standalone
 	CMD_DIAG,            // s = speaker IP to run network diagnostics against
 	CMD_SEEK,            // a = position in seconds
+	CMD_CHECK_UPDATE,    // ask GitHub for the latest release tag (user-triggered only)
 } cmd_type_t;
+
+typedef enum { UPD_IDLE, UPD_CHECKING, UPD_CURRENT, UPD_AVAILABLE, UPD_FAILED } upd_state_t;
 
 typedef struct {
 	// network
@@ -73,6 +76,10 @@ typedef struct {
 	char diag[18][96];
 	int diag_count;
 	bool diag_running;
+
+	// update check (Settings > Check for updates); never runs on its own
+	upd_state_t upd_state;
+	char upd_tag[24];      // latest release tag when upd_state == UPD_AVAILABLE
 
 	// transient message for the user
 	char toast[128];

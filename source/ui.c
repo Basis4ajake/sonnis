@@ -1523,7 +1523,7 @@ enum {
 #ifdef SONNIS_SOUND
 	SET_SOUNDS,
 #endif
-	SET_ADD_IP, SET_CLEAR_IPS, SET_REDISCOVER, SET_DIAG, SET_NETLOG, SET_ABOUT, SET_QUIT, SET_COUNT
+	SET_ADD_IP, SET_CLEAR_IPS, SET_REDISCOVER, SET_DIAG, SET_NETLOG, SET_UPDATE, SET_ABOUT, SET_QUIT, SET_COUNT
 };
 
 static void settings_row(int i, row_t *r, void *ctx)
@@ -1576,6 +1576,17 @@ static void settings_row(int i, row_t *r, void *ctx)
 		str_copy(r->subtitle, "Test the connection to one speaker", sizeof r->subtitle); break;
 	case SET_NETLOG: str_copy(r->title, "Network log", sizeof r->title);
 		str_copy(r->subtitle, "Recent connection errors and retries", sizeof r->subtitle); break;
+	case SET_UPDATE: str_copy(r->title, "Check for updates", sizeof r->title);
+		switch (st->upd_state) {
+		case UPD_CHECKING: str_copy(r->right, "Checking...", sizeof r->right); break;
+		case UPD_CURRENT: str_copy(r->right, "Up to date", sizeof r->right); break;
+		case UPD_AVAILABLE: str_copy(r->right, st->upd_tag, sizeof r->right);
+			str_copy(r->subtitle, "Install it with FBI; see the README", sizeof r->subtitle); break;
+		case UPD_FAILED: str_copy(r->right, "Failed", sizeof r->right);
+			str_copy(r->subtitle, "Check Wi-Fi, then the Network log", sizeof r->subtitle); break;
+		default: str_copy(r->subtitle, "Looks up the latest release on GitHub", sizeof r->subtitle); break;
+		}
+		break;
 	case SET_ABOUT: snprintf(r->title, sizeof r->title, "Sonnis %s", APP_VERSION);
 		snprintf(r->subtitle, sizeof r->subtitle, "This 2DS: %s", st->local_ip); r->dim = true; break;
 	case SET_QUIT: str_copy(r->title, "Quit Sonnis", sizeof r->title); break;
@@ -1680,6 +1691,7 @@ static void settings_change(int row, int dir) // dir: -1, +1, or 0 = activate
 	case SET_REDISCOVER: if (!dir) ctrl_send(CMD_DISCOVER, 0, 0, NULL); return;
 	case SET_DIAG: if (!dir) start_diag(true); return;
 	case SET_NETLOG: if (!dir) { screen = SCR_NETLOG; logserver_start(); } return;
+	case SET_UPDATE: if (!dir) ctrl_send(CMD_CHECK_UPDATE, 0, 0, NULL); return;
 	case SET_QUIT: {
 		if (dir) return;
 		static u64 armed;

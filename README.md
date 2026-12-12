@@ -19,7 +19,7 @@ has the controls.
 | Personalize | 8 theme presets (incl. animated Deadhead tie-dye), 8 accent colors, per-color hex overrides, clock format, volume step, square or spinning-vinyl album art |
 | Song effects | Dual-screen animated scenes that follow the artist: Grateful Dead family → tie-dye, Disco Biscuits → space disco lasers, Ozzy/Sabbath → Halloween storm |
 | Fun | Ozzy "Prince of Darkness" vocabulary (explicit), hidden Party mode, more easter eggs |
-| Tools | Network diagnostics, and a network log you can also read from a PC browser |
+| Tools | Network diagnostics, a network log you can also read from a PC browser, and a **Check for updates** button |
 | Persistence | Last room, pinned rooms, manual IPs, look & behaviour, play history |
 
 ### What needs the cloud (and why it's marked in the app)
@@ -84,6 +84,12 @@ don't need a PC or to take out the SD card:
 
 Sonnis appears on the Home Menu. The code always fetches the newest release,
 so scanning it again later updates the app; your settings are kept.
+
+**How do I know there's an update?** Open **START → Settings → Check for
+updates**. Sonnis asks GitHub for the latest release and shows either "Up to
+date" or the new version number. It only checks when you ask, and it doesn't
+download or install anything itself: to update, scan the QR code above again
+(or copy the new zip to the SD card).
 
 ### Or copy it to the SD card
 

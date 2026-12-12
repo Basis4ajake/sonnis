@@ -1,4 +1,5 @@
 #include "controller.h"
+#include "update.h"
 #include "diag.h"
 #include "netlog.h"
 #include "albumart.h"
@@ -87,6 +88,7 @@ void ctrl_send(cmd_type_t type, int a, int b, const char *s)
 		st.browse_gen++;
 	}
 	if (type == CMD_DIAG) { st.diag_count = 0; st.diag_running = true; }
+	if (type == CMD_CHECK_UPDATE) st.upd_state = UPD_CHECKING;
 	if (type == CMD_SELECT_ROOM) {
 		str_copy(st.active_uuid, s, sizeof st.active_uuid);
 		st.have_status = false;
@@ -453,6 +455,27 @@ static void do_diag(const char *ip)
 	ctrl_unlock();
 }
 
+// ---- update check ---------------------------------------------------------
+
+static void do_check_update(void)
+{
+	char tag[UPDATE_TAG_MAX];
+	u32 detail = 0;
+	update_rc_t rc = update_fetch_latest(tag, &detail);
+	if (rc == UPDATE_ERR_ABORT) return;
+	if (rc != UPDATE_OK) netlog("update check failed: rc=%d detail=0x%08lx", (int)rc, (unsigned long)detail);
+
+	bool newer = rc == UPDATE_OK && update_is_newer(APP_VERSION, tag);
+	ctrl_lock();
+	st.upd_state = rc != UPDATE_OK ? UPD_FAILED : newer ? UPD_AVAILABLE : UPD_CURRENT;
+	str_copy(st.upd_tag, newer ? tag : "", sizeof st.upd_tag);
+	ctrl_unlock();
+
+	if (rc != UPDATE_OK) ctrl_toast(true, "Update check failed - see Network log");
+	else if (newer) ctrl_toast(false, "Sonnis %s is available", tag);
+	else ctrl_toast(false, "Sonnis is up to date");
+}
+
 // ---- command dispatch -----------------------------------------------------
 
 static void handle(const cmd_t *c)
@@ -468,6 +491,7 @@ static void handle(const cmd_t *c)
 	case CMD_BROWSE: do_browse(c->s, c->a); return;
 	case CMD_PLAY_ITEM: do_play_item(c->a, c->b); return;
 	case CMD_DIAG: do_diag(c->s); return;
+	case CMD_CHECK_UPDATE: do_check_update(); return;
 	default: break;
 	}
 	if (!t.valid) { ctrl_toast(true, "No room selected"); return; }
@@ -587,7 +611,11 @@ static void worker_main(void *arg)
 		}
 		if (last_net != NET_UP) {
 			// Commands can't succeed offline; drop them rather than replay stale presses later.
-			ctrl_lock(); q_len = 0; st.browse_loading = false; ctrl_unlock();
+			ctrl_lock();
+			q_len = 0;
+			st.browse_loading = false;
+			if (st.upd_state == UPD_CHECKING) st.upd_state = UPD_FAILED; // dropped above; don't leave it spinning
+			ctrl_unlock();
 			continue;
 		}
 

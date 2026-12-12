@@ -218,6 +218,29 @@ copies the pixels into a GPU texture. GPU textures use 8×8 tiles with Morton
 (Z-order) inside each tile, so the copy swizzles the pixels into that layout.
 HTTPS art can't be fetched (no TLS) and shows a placeholder.
 
+### Update check (`update.c`, `update_ver.c`)
+
+**Settings → Check for updates** sends `CMD_CHECK_UPDATE`. It is the one place
+the app uses HTTPS, and it goes through the console's own `httpc` service
+rather than our socket code, so the system does the TLS and certificate
+checking (verification stays on). The worker:
+
+- sets `upd_state` to `UPD_CHECKING` (in `ctrl_send`, so the row updates at once)
+- GETs the GitHub "latest release" JSON, waiting in 250 ms slices that also
+  watch `net_aborting()` and a 12 s limit, so it can never wedge the worker or
+  block shutdown
+- reads at most 16 KB into a static buffer; the tag sits near the start, so a
+  truncated reply is fine
+- extracts `tag_name` and accepts it only if it is a plain `vN.N.N` tag
+- compares it with `APP_VERSION` and sets `UPD_CURRENT`, `UPD_AVAILABLE` or
+  `UPD_FAILED`
+
+`update_ver.c` holds the string logic (tag extraction and version compare)
+with no 3DS headers, so it can be compiled and tested on a PC. If the network
+is down, the worker drops the queued command and marks the check failed
+rather than leaving the row on "Checking...". It never downloads or installs
+anything; the user updates with the README's QR code.
+
 ## Drawing
 
 ### Screens
