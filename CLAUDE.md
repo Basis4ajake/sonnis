@@ -17,7 +17,9 @@ See README.md for features and ARCHITECTURE.md for the design.
   `tools/make_banner.py`. The PNGs are committed so CI needs neither tool.
   Artwork must stay original: no Nintendo, Sonos or other third-party
   characters, logos or art.
-- There is no automated test suite. CI (`.github/workflows/build.yml`) builds
+- `tools/test_update_ver.c` is a host-side test of the update check's version
+  logic (`source/update_ver.c`); its build line is in the file header. The rest
+  has no automated tests. CI (`.github/workflows/build.yml`) builds
   release, CIA and dev builds and checks the release build has no dev-only
   code. Behaviour is tested on real 2DS hardware.
 
