@@ -30,5 +30,10 @@ int sonos_subnet_scan(unsigned long local_ip, char ips[][16], int max_ips);
 // of speakers written to `out`, or a negative HTTP_ERR_* code.
 int sonos_fetch_topology(const char *ip, sonos_speaker_t *out, int max);
 
+// Parses a GetZoneGroupState SOAP reply (modified in place) into `out`.
+// Returns the number of speakers, or HTTP_ERR_PROTO if there is no state
+// document. Members without a usable address are skipped.
+int sonos_parse_topology(char *soap_body, sonos_speaker_t *out, int max);
+
 // Convenience: index of the coordinator for speakers[i], or i itself.
 int sonos_find_coordinator(const sonos_speaker_t *s, int count, int i);

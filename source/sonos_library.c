@@ -122,7 +122,11 @@ int sonos_browse(const char *ip, const char *object_id, int start, int count, li
 		xml_unescape(didl);
 		// Walk the DIDL children in document order, whichever kind comes next.
 		const char *p = didl;
-		for (;;) {
+		// Never take more entries than were asked for, whatever the reply
+		// holds: each one costs ~900 bytes, and a reply stuffed with empty
+		// elements could otherwise ask for most of the console's memory.
+		int limit = count > 0 ? count : 1;
+		for (int taken = 0; taken < limit; taken++) {
 			const char *io, *ic, *ia, *co, *cc, *ca;
 			size_t in, cn;
 			bool hi = xml_find(p, "item", &io, &ic, &in, &ia);

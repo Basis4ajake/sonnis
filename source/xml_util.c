@@ -35,8 +35,11 @@ static bool is_name_end(char c)
 bool xml_find(const char *src, const char *tag, const char **open_tag,
               const char **content, size_t *content_len, const char **after)
 {
-	if (!src) return false;
+	if (!src || !tag) return false;
 	size_t tl = strlen(tag);
+	// The closing tag is built in a fixed buffer below; a longer name would be
+	// cut short and match the wrong thing. Real tag names are ~20 bytes.
+	if (tl == 0 || tl > 64) return false;
 	const char *p = src;
 	while ((p = strchr(p, '<')) != NULL) {
 		if (strncmp(p + 1, tag, tl) == 0 && is_name_end(p[1 + tl])) break;
@@ -70,6 +73,7 @@ bool xml_find(const char *src, const char *tag, const char **open_tag,
 bool xml_get(const char *src, const char *tag, char *out, size_t cap)
 {
 	const char *c; size_t n;
+	if (cap == 0) return false;
 	out[0] = 0;
 	if (!xml_find(src, tag, NULL, &c, &n, NULL)) return false;
 	// Unescape into a temp copy first: escaped text is always >= decoded length,
@@ -86,13 +90,17 @@ bool xml_get(const char *src, const char *tag, char *out, size_t cap)
 
 bool xml_attr(const char *open_tag, const char *name, char *out, size_t cap)
 {
+	if (cap == 0) return false;
 	out[0] = 0;
+	if (!open_tag || !name || !*name) return false;
 	const char *gt = strchr(open_tag, '>');
 	if (!gt) return false;
 	size_t nl = strlen(name);
 	const char *p = open_tag;
 	while ((p = strstr(p, name)) != NULL && p < gt) {
-		if ((p[-1] == ' ' || p[-1] == '\t' || p[-1] == '\n') && p[nl] == '=' &&
+		// p > open_tag: never look at the byte before the buffer.
+		if (p > open_tag && (p[-1] == ' ' || p[-1] == '\t' || p[-1] == '\n' || p[-1] == '\r') &&
+		    p[nl] == '=' &&
 		    (p[nl + 1] == '"' || p[nl + 1] == '\'')) {
 			char q = p[nl + 1];
 			const char *v = p + nl + 2;
@@ -130,11 +138,27 @@ size_t xml_unescape(char *s)
 		else if (!strncmp(r, "&quot;", 6)) { *w++ = '"'; r += 6; }
 		else if (!strncmp(r, "&apos;", 6)) { *w++ = '\''; r += 6; }
 		else if (r[1] == '#') {
-			char *end;
-			unsigned long cp = (r[2] == 'x' || r[2] == 'X') ? strtoul(r + 3, &end, 16)
-			                                                : strtoul(r + 2, &end, 10);
-			if (*end == ';' && cp > 0 && cp < 0x110000) { w += put_utf8(w, cp); r = end + 1; }
-			else *w++ = *r++;
+			// "&#" decimal or "&#x" hex digits, then ';'. Parsed by hand:
+			// strtoul would also accept blanks, a sign or a second "0x".
+			bool hex = r[2] == 'x' || r[2] == 'X';
+			char *d = r + (hex ? 3 : 2);
+			unsigned long cp = 0;
+			int nd = 0;
+			for (;; d++, nd++) {
+				int v;
+				if (*d >= '0' && *d <= '9') v = *d - '0';
+				else if (hex && *d >= 'a' && *d <= 'f') v = *d - 'a' + 10;
+				else if (hex && *d >= 'A' && *d <= 'F') v = *d - 'A' + 10;
+				else break;
+				if (cp < 0x110000) cp = cp * (hex ? 16 : 10) + (unsigned long)v; // saturates above the range
+			}
+			if (nd > 0 && *d == ';' && cp > 0 && cp < 0x110000) {
+				// UTF-16 surrogates are not characters; writing them out
+				// would produce invalid UTF-8. Use U+FFFD instead.
+				if (cp >= 0xD800 && cp <= 0xDFFF) cp = 0xFFFD;
+				w += put_utf8(w, cp);
+				r = d + 1;
+			} else *w++ = *r++;
 		} else *w++ = *r++;
 	}
 	*w = 0;

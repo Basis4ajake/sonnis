@@ -1,5 +1,5 @@
-// Host-side test for source/update_ver.c (no 3DS toolchain needed). Run:
-//   gcc -Wall -Wextra -fsanitize=address,undefined -Isource tools/test_update_ver.c source/update_ver.c -o test_update_ver && ./test_update_ver
+// Host test for source/update_ver.c: the update check's release-tag
+// extraction and version comparison. Built and run by `make test`.
 #include <stdio.h>
 #include <string.h>
 #include "update_ver.h"

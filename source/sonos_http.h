@@ -4,23 +4,11 @@
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
+#include "http_parse.h" // HTTP_ERR_* codes, URL and response parsing
 
 struct sockaddr_in;
 
 #define SONOS_PORT 1400
-
-enum {
-	HTTP_OK = 0,
-	HTTP_ERR_SOCKET = -1,
-	HTTP_ERR_CONNECT = -2,
-	HTTP_ERR_TIMEOUT = -3,
-	HTTP_ERR_IO = -4,
-	HTTP_ERR_PROTO = -5,
-	HTTP_ERR_NOMEM = -6,
-	HTTP_ERR_TOOBIG = -7,
-	HTTP_ERR_STATUS = -8, // non-2xx response; see resp->status
-	HTTP_ERR_ABORTED = -9, // app is shutting down
-};
 
 // Shutdown support: after net_abort_all(), every wait in the network code
 // (connect, reply, discovery, scan) gives up within ~250 ms. Without this the
@@ -41,11 +29,6 @@ int http_request(const char *ip, int port, const char *method, const char *path,
 
 void http_response_free(http_response_t *r);
 
-// Splits "http://host:port/path" into its parts. https is rejected because the
-// 2DS has no practical TLS stack here.
-bool http_parse_url(const char *url, char *host, size_t host_cap, int *port,
-                    char *path, size_t path_cap);
-
 // Performs a SOAP action. `args_xml` is the already-escaped inner argument
 // XML, e.g. "<InstanceID>0</InstanceID><Speed>1</Speed>".
 // On HTTP 500 the UPnP error code (if any) is returned in *upnp_error.
@@ -60,6 +43,3 @@ int sock_connect_status(int fd, const struct sockaddr_in *sa);
 // UPnP error code of the most recent soap_call that got HTTP 500 (else 0).
 // Only meaningful on the worker thread, which makes all SOAP calls.
 int soap_last_upnp_error(void);
-
-// Human-readable text for an HTTP_ERR_* code.
-const char *http_strerror(int err);

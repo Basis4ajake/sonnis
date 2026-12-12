@@ -53,12 +53,30 @@ int sonos_seek_track(const char *ip, int n)
 	return simple(ip, AVT_PATH, AVT_URN, "Seek", a);
 }
 
+// One non-negative decimal field, capped so the caller's arithmetic can't
+// overflow. Returns false if there is no digit.
+static bool time_field(const char **p, int *out)
+{
+	int v = 0;
+	const char *s = *p;
+	if (*s < '0' || *s > '9') return false;
+	for (; *s >= '0' && *s <= '9'; s++)
+		if (v < 100000) v = v * 10 + (*s - '0');
+	*out = v > 99999 ? 99999 : v;
+	*p = s;
+	return true;
+}
+
 int sonos_parse_time(const char *s)
 {
 	int h = 0, m = 0, sec = 0;
-	if (sscanf(s, "%d:%d:%d", &h, &m, &sec) != 3) return 0;
+	while (*s == ' ') s++;
+	if (!time_field(&s, &h) || *s++ != ':' || !time_field(&s, &m) || *s++ != ':' || !time_field(&s, &sec))
+		return 0;
 	return h * 3600 + m * 60 + sec;
 }
+
+static int clamp_volume(int v) { return v < 0 ? 0 : v > 100 ? 100 : v; }
 
 int sonos_get_transport_state(const char *ip, transport_state_t *out)
 {
@@ -165,7 +183,7 @@ int sonos_get_volume(const char *ip, int *vol)
 	char v[8];
 	int rc = query(ip, RC_PATH, RC_URN, "GetVolume", "<InstanceID>0</InstanceID><Channel>Master</Channel>",
 	               "CurrentVolume", v, sizeof v);
-	if (rc == HTTP_OK) *vol = atoi(v);
+	if (rc == HTTP_OK) *vol = clamp_volume(atoi(v)); // never trust the range
 	return rc;
 }
 
@@ -202,7 +220,7 @@ int sonos_get_group_volume(const char *ip, int *vol)
 	simple(ip, GRC_PATH, GRC_URN, "SnapshotGroupVolume", "<InstanceID>0</InstanceID>");
 	int rc = query(ip, GRC_PATH, GRC_URN, "GetGroupVolume", "<InstanceID>0</InstanceID>",
 	               "CurrentVolume", v, sizeof v);
-	if (rc == HTTP_OK) *vol = atoi(v);
+	if (rc == HTTP_OK) *vol = clamp_volume(atoi(v)); // never trust the range
 	return rc;
 }
 

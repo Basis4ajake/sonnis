@@ -1,0 +1,16 @@
+# Proposes updates for the GitHub Actions used in .github/workflows/.
+# Actions are pinned to full commit SHAs; Dependabot keeps the SHA and the
+# version comment next to it in step. Review each update before merging.
+#
+# The devkitARM container is pinned by digest and is bumped by hand, after
+# retesting on a console (see docs/RELEASE.md).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ["*"]

@@ -39,7 +39,7 @@ void sound_rescan(void)
 
 void sound_init(void)
 {
-	mkdir(SOUND_DIR, 0777);
+	mkdir(SOUND_DIR, 0700);
 	sound_rescan();
 	// Fails without sdmc:/3ds/dspfirm.cdc; then every call is a no-op.
 	if (R_FAILED(ndspInit())) { netlog("sound: no DSP firmware, sound bites off"); return; }
