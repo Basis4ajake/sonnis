@@ -10,7 +10,7 @@ console can run.
 
 | Model | Status | Tested version | Notes |
 |---|---|---|---|
-| Nintendo 2DS (original) | **Tested** | 1.0.0 | Reference hardware for timeouts and performance. 1.1.0 spot-checked: the `.cia` installs and runs, and scratching in vinyl mode no longer freezes. Full checklist not recorded for 1.1.0. |
+| Nintendo 2DS (original) | **Tested** | 1.0.0 | Reference hardware for timeouts and performance. 1.1.0 spot-checked: the `.cia` installs and runs, and scratching in vinyl mode no longer freezes. That build's Check for updates failed; the replacement needs a re-check. Full checklist not recorded for 1.1.0. |
 | New Nintendo 2DS XL | Needs external validation | — | |
 | Nintendo 3DS (original) | Needs external validation | — | |
 | Nintendo 3DS XL | Needs external validation | — | |

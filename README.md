@@ -92,7 +92,8 @@ speakers, which usually takes a few seconds. If none are found, see
 **Is there a new version?** Open **START → Settings → Check for updates**.
 Sonnis asks GitHub for the latest release and shows "Up to date" or the new
 version number. It only checks when you ask, and it doesn't download or
-install anything itself. (1.0.1 and older don't have this button.)
+install anything itself. If it says "Failed", check Wi-Fi and that the
+console's date is right. (1.0.1 and older don't have this button.)
 
 - **Homebrew Launcher:** extract the newer ZIP over the old one, replacing
   `sonnis.3dsx`.

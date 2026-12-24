@@ -63,7 +63,8 @@ AccessControlInfo:
 
   # Services the process may open. The release build uses APT:U (home menu,
   # sleep, keyboard applet, system font), ac:u (Wi-Fi state), fs:USER,
-  # gsp::Gpu, hid:USER and soc:U. cfg:u, gsp::Lcd and ptm:u are granted as
+  # gsp::Gpu, hid:USER, soc:U and ssl:C (random numbers for the update
+  # check's TLS). cfg:u, gsp::Lcd and ptm:u are granted as
   # well so the installed title keeps the permissions it shipped with; a
   # service that is not listed here cannot be opened at all. libctru also
   # tries ir:rst and ptm:sysm on New models; both fail quietly (no C-stick
@@ -79,6 +80,7 @@ AccessControlInfo:
     - hid:USER
     - ptm:u
     - soc:U
+    - ssl:C
 
   # Kernel calls (SVCs) the process may make, as name: number; makerom only
   # uses the number. This is a broad set of ordinary application calls, wider

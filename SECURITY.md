@@ -39,10 +39,12 @@ The full review is in [docs/AUDIT.md](docs/AUDIT.md). In short:
   album-art link from a speaker names (no DNS). It has no telemetry.
 - The one internet request is **Settings → Check for updates**, and only
   when the user picks it: one HTTPS GET to
-  `api.github.com/repos/Basis4ajake/sonnis/releases/latest`, made through the
-  console's own HTTP service, which resolves the name and does the TLS and
-  certificate checking (verification is never disabled). Nothing is sent but
-  the request itself. The reply is read into a fixed 16 KB buffer; only
+  `api.github.com/repos/Basis4ajake/sonnis/releases/latest`, made with
+  libcurl and mbedTLS (TLS 1.2; the console's own HTTPS service is too old
+  for GitHub). The certificate and host name are always checked against a
+  short built-in list of certificate authorities (`source/update_roots.h`),
+  redirects are not followed, and nothing is sent but the request itself.
+  Certificate dates are checked against the console's clock. The reply is read into a fixed 16 KB buffer; only
   `tag_name` is used, and only if it is a plain `vMAJOR.MINOR.PATCH` tag. It
   is compared with the running version and shown in Settings. **Nothing is
   downloaded, installed or executed.**
