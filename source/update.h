@@ -14,5 +14,6 @@ typedef enum {
 } update_rc_t;
 
 // On UPDATE_OK, tag holds the latest release tag (e.g. "v1.2.3").
-// *detail is a libctru Result or an HTTP status, for the network log.
+// *detail is a libctru Result, a curl error code or an HTTP status, for the
+// network log.
 update_rc_t update_fetch_latest(char tag[UPDATE_TAG_MAX], u32 *detail);

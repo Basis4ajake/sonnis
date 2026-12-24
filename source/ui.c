@@ -1592,7 +1592,7 @@ static void settings_row(int i, row_t *r, void *ctx)
 		case UPD_AVAILABLE: str_copy(r->right, st->upd_tag, sizeof r->right);
 			str_copy(r->subtitle, "Install it with FBI; see the README", sizeof r->subtitle); break;
 		case UPD_FAILED: str_copy(r->right, "Failed", sizeof r->right);
-			str_copy(r->subtitle, "Check Wi-Fi, then the Network log", sizeof r->subtitle); break;
+			str_copy(r->subtitle, "Check Wi-Fi and the console's date", sizeof r->subtitle); break;
 		default: str_copy(r->subtitle, "Looks up the latest release on GitHub", sizeof r->subtitle); break;
 		}
 		break;

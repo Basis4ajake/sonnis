@@ -54,7 +54,8 @@ rule:
 | `diag.[ch]` | On-device network diagnostics (Settings → Network diagnostics) |
 | `netlog.[ch]` | Ring buffer of network events, mirrored to `debug.log` (rotated at 256 KB) |
 | `logserver.[ch]` | Small HTTP server: log; dev builds add token-protected crash dumps and Wi-Fi install |
-| `update.[ch]` | Settings → Check for updates: one HTTPS GET to GitHub via the system's `httpc` |
+| `update.[ch]` | Settings → Check for updates: one HTTPS GET to GitHub (libcurl + mbedTLS) |
+| `update_roots.h` | The certificate authorities that request trusts |
 | `update_ver.[ch]` | Release-tag extraction and version compare (pure C, host-tested) |
 | **UI** | |
 | `ui.[ch]` | All screens, drawing primitives, effects, easter eggs |
@@ -243,14 +244,16 @@ HTTPS art can't be fetched (no TLS) and shows a placeholder.
 ### Update check (`update.c`, `update_ver.c`)
 
 **Settings → Check for updates** sends `CMD_CHECK_UPDATE`. It is the one place
-the app uses HTTPS, and it goes through the console's own `httpc` service
-rather than our socket code, so the system does the TLS and certificate
-checking (verification stays on). The worker:
+the app uses HTTPS. GitHub needs TLS 1.2 and the console's own services stop
+at 1.1, so it uses libcurl and mbedTLS from devkitPro's 3ds-portlibs, on the
+same socket service as everything else. Certificates are always checked
+against `update_roots.h`. mbedTLS takes its random numbers from the `ssl:C`
+service, which the CIA must list in `meta/sonnis.rsf`; the check refuses to
+run if they are not available. The worker:
 
 - sets `upd_state` to `UPD_CHECKING` (in `ctrl_send`, so the row updates at once)
-- GETs the GitHub "latest release" JSON, waiting in 250 ms slices that also
-  watch `net_aborting()` and a 12 s limit, so it can never wedge the worker or
-  block shutdown
+- GETs the GitHub "latest release" JSON with a 30 s limit; curl's progress
+  callback watches `net_aborting()` so closing the app cancels it
 - reads at most 16 KB into a static buffer; the tag sits near the start, so a
   truncated reply is fine
 - extracts `tag_name` and accepts it only if it is a plain `vN.N.N` tag

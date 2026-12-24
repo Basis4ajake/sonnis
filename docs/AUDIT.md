@@ -312,8 +312,8 @@ local /24, to hosts named by speaker metadata (V8) and to the SSDP multicast
 group. There is no telemetry and no update check.
 
 *Later change (1.1.0):* a user-triggered **Check for updates** was added. It
-makes one HTTPS request to GitHub's release API through the system's `httpc`
-service and reads only a version tag; see SECURITY.md.
+makes one HTTPS request to GitHub's release API (libcurl and mbedTLS, certificates
+checked) and reads only a version tag; see SECURITY.md.
 
 Crash dumps are written by Luma3DS, not by Sonnis; a dev build can serve
 them (V2).
