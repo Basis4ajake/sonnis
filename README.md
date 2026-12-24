@@ -24,7 +24,7 @@ endorsed by either.
 
 | Console | Status |
 |---|---|
-| Nintendo 2DS (original) | **Tested** (1.0.0; 1.1.0 re-check pending) |
+| Nintendo 2DS (original) | **Tested** (1.0.0; 1.1.0 spot-checked) |
 | New Nintendo 2DS XL | Needs external validation |
 | Nintendo 3DS (original) | Needs external validation |
 | Nintendo 3DS XL | Needs external validation |

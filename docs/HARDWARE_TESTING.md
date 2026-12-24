@@ -10,7 +10,7 @@ console can run.
 
 | Model | Status | Tested version | Notes |
 |---|---|---|---|
-| Nintendo 2DS (original) | **Tested** | 1.0.0 | Reference hardware for timeouts and performance. 1.1.0 must be re-checked before release (docs/RELEASE.md). |
+| Nintendo 2DS (original) | **Tested** | 1.0.0 | Reference hardware for timeouts and performance. 1.1.0 spot-checked: the `.cia` installs and runs, and scratching in vinyl mode no longer freezes. Full checklist not recorded for 1.1.0. |
 | New Nintendo 2DS XL | Needs external validation | — | |
 | Nintendo 3DS (original) | Needs external validation | — | |
 | Nintendo 3DS XL | Needs external validation | — | |
@@ -63,6 +63,8 @@ step; "works" or "doesn't" is fine, details help.
 
 - [ ] Play / pause, next, previous respond within about a second.
 - [ ] Volume with L/R and the slider; mute.
+- [ ] Vinyl artwork (Settings → Album artwork): hold the circle pad left or
+      right, let go, and repeat. No freeze, and the song jumps to that spot.
 - [ ] Shuffle and repeat on a queue; "not available" on a radio station.
 - [ ] Title, artist and album art appear and update when the track changes.
 - [ ] Join a room to a group, then leave it again.
@@ -83,6 +85,8 @@ step; "works" or "doesn't" is fine, details help.
 - [ ] Use the app for 15 minutes: no slowdown, no crash.
 - [ ] Quit (Settings → Quit Sonnis, pressed twice) and relaunch: settings
       and the last room are kept.
+- [ ] Settings → Check for updates gives an answer ("Up to date" or a
+      version); with Wi-Fi off it says "Failed" instead of hanging.
 
 **Display and input**
 
